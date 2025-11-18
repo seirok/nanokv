@@ -51,8 +51,7 @@ bool ConcactIterator::operator!=(const BaseIterator &other) const {
 ConcactIterator::value_type ConcactIterator::operator*() const {
   // TODO: Lab 4.3 解引用运算符重载
   if (this->is_end()) { // 越界访问
-    spdlog::error("Out-of-bounds access");
-    exit(-1);
+    throw std::runtime_error("Out-of-bounds access");
   }
   return *(this->cur_iter);
 }

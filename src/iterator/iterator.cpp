@@ -31,17 +31,23 @@ bool operator==(const SearchItem &a, const SearchItem &b) {
 }
 
 // *************************** HeapIterator ***************************
-HeapIterator::HeapIterator(std::vector<SearchItem> item_vec,
+HeapIterator::HeapIterator(std::vector<SearchItem> item_vec, bool skip_delete,
                            uint64_t max_tranc_id)
-    : max_tranc_id_(max_tranc_id) {
+    : max_tranc_id_(max_tranc_id), skip_delete(skip_delete) {
   // TODO: Lab2.2 实现 HeapIterator 构造函数
   for (const auto &item : item_vec) {
     items.push(item);
   }
+
   if (items.empty()) {
     this->current = nullptr;
-  } else { // 去除前面所有的待删除键值对
-    if (items.top().value_ != "") {
+  } else {
+    if (!skip_delete) {
+      this->current =
+          std::make_shared<value_type>(items.top().key_, items.top().value_);
+      return;
+    }
+    if (items.top().value_ != "") { // 去除前面所有的待删除键值对
       ;
     } else {
       std::string del_key = items.top().key_;
@@ -78,6 +84,7 @@ BaseIterator &HeapIterator::operator++() {
     this->current = nullptr;
     return *this;
   }
+  //
   std::string key = this->items.top().key_;
   //  std::string value = this->items.top().value_;
   do {
@@ -87,20 +94,23 @@ BaseIterator &HeapIterator::operator++() {
       return *this;
     }
   } while (this->items.top().key_ == key);
-  std::string del_key = "";
-  while (true) { // 删掉所有会删除的键值对
-    const auto &top_item = this->items.top();
-    if (top_item.key_ == del_key) {
-      ;
-    } else if (top_item.value_ == "") {
-      del_key = top_item.key_;
-    } else {
-      break;
-    }
-    this->items.pop();
-    if (this->items.empty()) {
-      this->current = nullptr;
-      return *this;
+  // 跳过待删除元素
+  if (skip_delete) {
+    std::string del_key = "";
+    while (true) { // 删掉所有会删除的键值对
+      const auto &top_item = this->items.top();
+      if (top_item.key_ == del_key) {
+        ;
+      } else if (top_item.value_ == "") {
+        del_key = top_item.key_;
+      } else {
+        break;
+      }
+      this->items.pop();
+      if (this->items.empty()) {
+        this->current = nullptr;
+        return *this;
+      }
     }
   }
 

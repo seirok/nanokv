@@ -1,0 +1,52 @@
+Breakpoint 1 at 0x1c19e: file test/test_lsm.cpp, line 77.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 1, LSMTest_Persistence_Test::TestBody (this=0x55555581f190) at test/test_lsm.cpp:77
+77	    std::string key = "key" + std::to_string(i);
+Breakpoint 2 at 0x55555563f866: file src/lsm/engine.cpp, line 141.
+[Inferior 1 (process 5874) exited with code 0377]
+warning: Currently logging to /home/seriok/tiny-lsm/test/gdb_log.txt.  Turn the logging off and on to make the new setting effective.
+Already logging to /home/seriok/tiny-lsm/test/gdb_log.txt.
+Breakpoint 3 at 0x555555682124: file src/sst/sst_iterator.cpp, line 282.
+Breakpoint 4 at 0x55555557019e: file test/test_lsm.cpp, line 77.
+warning: Currently logging to /home/seriok/tiny-lsm/test/gdb_log.txt.  Turn the logging off and on to make the new setting effective.
+Already logging to /home/seriok/tiny-lsm/test/gdb_log.txt.
+Breakpoint 5 at 0x55555557019e: file test/test_lsm.cpp, line 77.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 5, LSMTest_Persistence_Test::TestBody (this=0x55555581f190) at test/test_lsm.cpp:77
+77	    std::string key = "key" + std::to_string(i);
+Breakpoint 6 at 0x55555563f866: file src/lsm/engine.cpp, line 141.
+[Inferior 1 (process 5946) exited with code 0377]
+warning: Currently logging to /home/seriok/tiny-lsm/test/gdb_log.txt.  Turn the logging off and on to make the new setting effective.
+Already logging to /home/seriok/tiny-lsm/test/gdb_log.txt.
+Breakpoint 7 at 0x555555682124: file src/sst/sst_iterator.cpp, line 282.
+Breakpoint 8 at 0x55555557019e: file test/test_lsm.cpp, line 77.
+warning: Currently logging to /home/seriok/tiny-lsm/test/gdb_log.txt.  Turn the logging off and on to make the new setting effective.
+Already logging to /home/seriok/tiny-lsm/test/gdb_log.txt.
+Breakpoint 9 at 0x55555557019e: file test/test_lsm.cpp, line 77.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 9, LSMTest_Persistence_Test::TestBody (this=0x55555581f190) at test/test_lsm.cpp:77
+77	    std::string key = "key" + std::to_string(i);
+Breakpoint 10 at 0x55555563f866: file src/lsm/engine.cpp, line 141.
+
+Breakpoint 10, tiny_lsm::LSMEngine::get (this=0x555555805e90, key="key2920", tranc_id=0) at src/lsm/engine.cpp:141
+141	      auto sst = this->ssts[sst_id];
+warning: Currently logging to /home/seriok/tiny-lsm/test/gdb_log.txt.  Turn the logging off and on to make the new setting effective.
+Already logging to /home/seriok/tiny-lsm/test/gdb_log.txt.
+Breakpoint 11 at 0x555555682124: file src/sst/sst_iterator.cpp, line 282.
+Breakpoint 12 at 0x55555557019e: file test/test_lsm.cpp, line 77.
+#0  tiny_lsm::LSMEngine::get (this=0x555555805e90, key="key2920", tranc_id=0) at src/lsm/engine.cpp:141
+141	      auto sst = this->ssts[sst_id];
+142	      if (key >= sst->get_first_key() && key <= sst->get_last_key()) {
+$1 = "key2315"
+$2 = "key4361"
+#0  tiny_lsm::LSMEngine::get (this=0x555555805e90, key="key2920", tranc_id=0) at src/lsm/engine.cpp:142
+142	      if (key >= sst->get_first_key() && key <= sst->get_last_key()) {
+143	        auto sst_it = sst->get(key, tranc_id);
+144	        if (sst_it != sst->end()) {
+$3 = "value2920"

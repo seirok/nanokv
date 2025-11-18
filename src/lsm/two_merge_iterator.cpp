@@ -1,6 +1,7 @@
 #include "../../include/lsm/two_merge_iterator.h"
 #include "logger/logger.h"
 #include "spdlog/spdlog.h"
+#include <stdexcept>
 
 namespace tiny_lsm {
 
@@ -35,6 +36,7 @@ TwoMergeIterator::TwoMergeIterator(std::shared_ptr<BaseIterator> it_a,
   skip_by_tranc_id();
   skip_it_b();              // 跳过与 it_a 重复的 key
   choose_a = choose_it_a(); // 决定使用哪个迭代器
+  update_current();
 }
 
 /**
@@ -47,6 +49,7 @@ TwoMergeIterator::TwoMergeIterator(std::shared_ptr<BaseIterator> it_a,
  * @return false 应该使用迭代器B的数据
  *
  * @note 如果迭代器A已结束，则选择迭代器B
+ * @note 返回值为true，说明迭代器A一定指向一个有效的element
  * @note 如果迭代器B已结束，则选择迭代器A
  * @note 如果两个迭代器都未结束，选择键较小的那个
  * @note 比较的是迭代器指向的键值对的键（first成员）
@@ -77,13 +80,21 @@ void TwoMergeIterator::skip_by_tranc_id() {
 
 BaseIterator &TwoMergeIterator::operator++() {
   // TODO: Lab 4.4: 实现 ++ 重载
-  bool ca = this->choose_it_a();
-  if (ca) {
-    if (!(it_a->is_end())) {
-      ++(*it_a);
-    }
+  // it_a: 指向较低的level; it_b 指向较高的level
+  if (it_b->is_end() && it_a->is_end()) {
+    throw std::runtime_error("TwoMergeIterator--operator++: Out of bound");
+  }
+  if (it_a->is_end()) {
+    ++(*it_b);
+  } else if (it_b->is_end()) {
+    ++(*it_a);
   } else {
-    if (!(it_b->is_end())) {
+    if ((**it_a).first == (**it_b).first) {
+      ++(*it_a);
+      ++(*it_b);
+    } else if ((**it_a).first < (**it_b).first) {
+      ++(*it_a);
+    } else {
       ++(*it_b);
     }
   }
@@ -113,7 +124,7 @@ BaseIterator::value_type TwoMergeIterator::operator*() const {
   // TODO: Lab 4.4: 实现 * 重载
   if (!this->current) {
     spdlog::error("Invalid access");
-    exit(-1);
+    throw std::runtime_error("TwoMergeIterator::operator*(): invalid access");
   }
   return *this->current;
 }
@@ -161,11 +172,14 @@ void TwoMergeIterator::update_current() const {
   if (this->it_a->is_end() && this->it_b->is_end()) {
     return;
   }
-  if (!choose_a) {
+  if (this->it_a->is_end()) {
     this->current = std::make_shared<value_type>(this->it_b->operator*());
-  } else {
+  } else if (this->it_b->is_end()) {
     this->current = std::make_shared<value_type>(this->it_a->operator*());
+  } else {
+    this->current = (**it_a).first <= (**it_b).first
+                        ? std::make_shared<value_type>(this->it_a->operator*())
+                        : std::make_shared<value_type>(this->it_b->operator*());
   }
-  return;
 }
 } // namespace tiny_lsm

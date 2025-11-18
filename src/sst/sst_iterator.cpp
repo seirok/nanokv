@@ -2,6 +2,7 @@
 #include "../../include/sst/sst.h"
 #include "block/block.h"
 #include "block/block_iterator.h"
+#include "iterator/iterator.h"
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -273,15 +274,23 @@ SstIterator::merge_sst_iterator(std::vector<SstIterator> iter_vec,
     return std::make_pair(HeapIterator(), HeapIterator());
   }
 
-  HeapIterator it_begin;
+  // HeapIterator it_begin;
+  std::vector<SearchItem> item_vec;
   for (auto &iter : iter_vec) {
     while (iter.is_valid() && !iter.is_end()) {
-      it_begin.items.emplace(
+      item_vec.push_back(SearchItem(
           iter.key(), iter.value(), -iter.m_sst->get_sst_id(), 0,
-          tranc_id); // ! 此处的level暂时没有作用, 都作用于同一层的比较
+          tranc_id)); // ! 此处的level暂时没有作用, 都作用于同一层的比较
       ++iter;
     }
   }
+
+  HeapIterator it_begin(item_vec, false, 0);
+
+  // 这里并没有使用HeapIterator构造函数来去重和过滤已删除键
+  // 目的是想保留完整的记录
+  // it_begin.current = std::make_shared<value_type>(it_begin.items.top().key_,
+  //                                                 it_begin.items.top().value_);
   return std::make_pair(it_begin, HeapIterator());
 }
 } // namespace tiny_lsm

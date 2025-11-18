@@ -41,6 +41,9 @@ LSMEngine::LSMEngine(std::string path) : data_dir(path) {
     std::string level_str =
         filename.substr(dot_pos + 1, filename.length() - 1 - dot_pos);
     size_t level = std::stoull(level_str);
+    if (level > this->cur_max_level) {
+      this->cur_max_level = level;
+    }
 
     //提取 sst id
     std::string id_str = filename.substr(4, dot_pos - 1 - 4 + 1);
@@ -127,6 +130,31 @@ LSMEngine::get(const std::string &key, uint64_t tranc_id) {
         return std::nullopt;
       }
       return std::pair<std::string, uint64_t>(value, tranc_id);
+    }
+  }
+
+  // 3. 在其他level 的sst文件中查询
+  for (size_t level = 1; level <= cur_max_level; level++) {
+    std::deque<size_t> l_sst_ids = level_sst_ids[level];
+    for (int i = l_sst_ids.size() - 1; i >= 0; i--) {
+      auto sst_id = l_sst_ids[i];
+      auto sst = this->ssts[sst_id];
+      if (key >= sst->get_first_key() && key <= sst->get_last_key()) {
+        auto sst_it = sst->get(key, tranc_id);
+        if (sst_it != sst->end()) {
+          const auto &value = sst_it->second;
+          if (value == "") {
+            spdlog::trace("LSMEngine--"
+                          "get({},{}): key is deleted or do not "
+                          "exist , returning "
+                          "from l0 sst{}",
+                          key, tranc_id, sst_id);
+            return std::nullopt;
+          } else {
+            return std::pair<std::string, uint64_t>(value, tranc_id);
+          }
+        }
+      }
     }
   }
   return std::nullopt;
@@ -265,11 +293,11 @@ void LSMEngine::clear() {
  */
 uint64_t LSMEngine::flush() {
   // TODO: Lab 4.1 刷盘形成sst文件
-  // if (level_sst_ids.find(0) != level_sst_ids.end() &&
-  //     level_sst_ids[0].size() >=
-  //         TomlConfig::getInstance().getLsmSstLevelRatio()) {
-  //   full_compact(0);
-  // }
+  if (level_sst_ids.find(0) != level_sst_ids.end() &&
+      level_sst_ids[0].size() >=
+          TomlConfig::getInstance().getLsmSstLevelRatio()) {
+    full_compact(0);
+  }
 
   size_t new_sst_id = next_sst_id++;
 
@@ -383,6 +411,8 @@ void LSMEngine::full_compact(size_t src_level) {
     this->level_sst_ids[src_level + 1].push_back(new_sst_id);
     this->ssts[new_sst_id] = new_sst;
   }
+
+  cur_max_level = std::max(cur_max_level, src_level + 1);
   spdlog::debug("LSMEngine--"
                 "Compaction: Finished compaction. New SSTs added at level{}",
                 src_level + 1);
@@ -407,7 +437,7 @@ LSMEngine::full_l0_l1_compact(std::vector<size_t> &l0_ids,
   auto l1_iter = std::make_shared<ConcactIterator>(l1_ids_ssts, 0);
   auto l0_iter = std::make_shared<HeapIterator>(l0_begin);
   TwoMergeIterator merger_iter(l0_iter, l1_iter, 0);
-  return gen_sst_from_iter(merger_iter, LSMEngine::get_sst_size(0), 1);
+  return gen_sst_from_iter(merger_iter, LSMEngine::get_sst_size(1), 1);
 }
 
 /**
@@ -482,26 +512,37 @@ LSMEngine::gen_sst_from_iter(BaseIterator &iter, size_t target_sst_size,
                              size_t target_level) {
   // TODO: Lab 4.5 实现从迭代器构造新的 SST
   std::vector<std::shared_ptr<SST>> new_ssts;
-  auto sst_builder =
-      SSTBuilder(TomlConfig::getInstance().getLsmBlockSize(), false);
-  //
-  while (!iter.is_end()) {
-    sst_builder.add((*iter).first, (*iter).second, iter.get_tranc_id());
-    if (sst_builder.estimated_size() > target_sst_size) {
-      size_t sst_id = next_sst_id++;
-      const auto &path = get_sst_path(sst_id, target_level);
-      auto new_sst = sst_builder.build(sst_id, path, this->block_cache);
-      //
-      this->level_sst_ids[target_level].push_front(sst_id);
-      this->ssts[sst_id] = new_sst;
-      new_ssts.push_back(new_sst);
-    }
+  auto new_sst_builder =
+      SSTBuilder(TomlConfig::getInstance().getLsmBlockSize(), true);
+  while (iter.is_valid() && !iter.is_end()) {
+    new_sst_builder.add((*iter).first, (*iter).second, 0);
     ++iter;
+
+    if (new_sst_builder.estimated_size() >= target_sst_size) {
+      size_t sst_id = next_sst_id++; // TODO: 后续优化并发性
+      std::string sst_path = get_sst_path(sst_id, target_level);
+      auto new_sst = new_sst_builder.build(sst_id, sst_path, this->block_cache);
+      new_ssts.push_back(new_sst);
+
+      spdlog::debug("LSMEngine--"
+                    "Compaction: Generated new SST file with sst_id={}"
+                    "at level{}",
+                    sst_id, target_level);
+
+      new_sst_builder = SSTBuilder(TomlConfig::getInstance().getLsmBlockSize(),
+                                   true); // 重置builder
+    }
   }
-  //
-  if (new_ssts.empty()) {
-    spdlog::error("LSMEngine--"
-                  "Compaction: No new sst file has been created");
+  if (new_sst_builder.estimated_size() > 0) {
+    size_t sst_id = next_sst_id++; // TODO: 后续优化并发性
+    std::string sst_path = get_sst_path(sst_id, target_level);
+    auto new_sst = new_sst_builder.build(sst_id, sst_path, this->block_cache);
+    new_ssts.push_back(new_sst);
+
+    spdlog::debug("LSMEngine--"
+                  "Compaction: Generated new SST file with sst_id={} "
+                  "at level{}",
+                  sst_id, target_level);
   }
 
   return new_ssts;

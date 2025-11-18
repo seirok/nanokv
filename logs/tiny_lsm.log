@@ -7226,3 +7226,23 @@
 [2025-11-14 14:26:05.764] [Toni-Lsm] [info] MemTable--flush_last(): SST899 built successfully at 'test_lsm_data/sst_00000000000000000000000000000899.0'
 [2025-11-14 14:26:05.765] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST900
 [2025-11-14 14:26:05.769] [Toni-Lsm] [info] MemTable--flush_last(): SST900 built successfully at 'test_lsm_data/sst_00000000000000000000000000000900.0'
+[2025-11-15 10:29:32.004] [Toni-Lsm] [info] spdlog initialized
+[2025-11-15 10:29:32.009] [Toni-Lsm] [info] Configuration loaded successfully from config.toml
+[2025-11-15 10:29:32.009] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:32.009] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'
+[2025-11-15 10:29:32.142] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:32.177] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'
+[2025-11-15 10:29:34.582] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:34.584] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'
+[2025-11-15 10:29:34.585] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:34.585] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'
+[2025-11-15 10:29:34.586] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:34.587] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'
+[2025-11-15 10:29:34.588] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:34.588] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'
+[2025-11-15 10:29:34.588] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST1
+[2025-11-15 10:29:34.589] [Toni-Lsm] [info] MemTable--flush_last(): SST1 built successfully at 'test_lsm_data/sst_00000000000000000000000000000001.0'
+[2025-11-15 10:29:34.589] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:34.589] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'
+[2025-11-15 10:29:34.594] [Toni-Lsm] [debug] MemTable--flush_last(): Starting to flush memtable to SST0
+[2025-11-15 10:29:34.594] [Toni-Lsm] [info] MemTable--flush_last(): SST0 built successfully at 'test_lsm_data/sst_00000000000000000000000000000000.0'

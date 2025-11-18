@@ -37,7 +37,7 @@ Level_Iterator::Level_Iterator(std::shared_ptr<LSMEngine> engine,
     }
   }
   std::shared_ptr<HeapIterator> l0_iter_ptr =
-      std::make_shared<HeapIterator>(item_vec, max_tranc_id);
+      std::make_shared<HeapIterator>(item_vec, false, max_tranc_id);
   iter_vec.push_back(l0_iter_ptr);
 
   // 3. 获取其他层的迭代器
