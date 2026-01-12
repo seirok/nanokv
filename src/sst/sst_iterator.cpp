@@ -96,10 +96,10 @@ std::optional<std::pair<SstIterator, SstIterator>> sst_iters_monotony_predicate(
 
   if (!flag_right) {
     right.m_block_idx = l_right;
-    auto block = sst->read_block(l_right);
     if (l_right == meta_entries.size()) {
       right.m_block_it = nullptr; // sst迭代器判空的唯一条件
     } else {
+      auto block = sst->read_block(l_right);
       right.m_block_it = std::make_shared<BlockIterator>(block->begin());
     }
   }

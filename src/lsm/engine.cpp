@@ -319,21 +319,82 @@ std::string LSMEngine::get_sst_path(size_t sst_id, size_t target_level) {
   return ss.str();
 }
 
+/**
+ * @brief 基于单调性谓词查询LSM树中的键值对范围
+ *
+ * 该函数在LSM树上执行基于单调性谓词的查询，首先查询内存表（memtable），
+ * 然后查询所有层级的SST文件，合并结果并处理事务可见性和键重复问题。
+ *
+ * @param tranc_id 事务ID，用于控制事务可见性（0表示非事务查询）
+ * @param predicate 单调性谓词函数，用于过滤键值对
+ *
+ * @return std::optional<std::pair<TwoMergeIterator, TwoMergeIterator>>
+ *         返回一个可选值，包含两个TwoMergeIterator组成的迭代器对：
+ *         - 有结果时：返回起始迭代器和空结束迭代器
+ *         - 无结果时：返回std::nullopt
+ *
+ * @note 查询顺序：先查询memtable，再查询各级SST文件
+ * @note 事务可见性：当tranc_id非0时，过滤掉事务ID大于当前事务ID的记录
+ * @note 键去重：对于相同键，只保留最新事务修改的记录（SST文件中ID较大的优先）
+ * @note L0层特殊处理：L0层SST文件需要按ID降序排列，确保新的数据优先
+ *
+ * @warning 谓词函数需要保证单调性，否则查询结果可能不正确
+ */
 std::optional<std::pair<TwoMergeIterator, TwoMergeIterator>>
 LSMEngine::lsm_iters_monotony_predicate(
     uint64_t tranc_id, std::function<int(const std::string &)> predicate) {
   // TODO: Lab 4.7 谓词查询
-  return std::nullopt;
+  auto mem_iter_res =
+      this->memtable.iters_monotony_predicate(tranc_id, predicate);
+  //
+
+  std::vector<SearchItem> item_vec;
+  for (const auto &[level, level_sst_id] : this->level_sst_ids) {
+    for (auto sst_id : level_sst_id) {
+      auto sst = this->ssts[sst_id];
+      auto result = sst_iters_monotony_predicate(sst, tranc_id, predicate);
+      if (result.has_value()) {
+        auto [iter_begin, iter_end] = result.value();
+        for (; iter_begin != iter_end; ++iter_begin) {
+          item_vec.push_back(SearchItem{
+              (*iter_begin).first, (*iter_begin).second,
+              -static_cast<int>(sst_id), static_cast<int>(level), tranc_id});
+        }
+      } else {
+        if (level >= 1 &&
+            predicate(sst->get_first_key()) <
+                0) { // < 0:
+                     // 说明当前这个sst已经超过范围了，后面的sst不用再遍历了
+          break;
+        } else {
+          continue;
+        }
+      }
+    }
+  }
+  //
+  auto heap_iter = std::make_shared<HeapIterator>(item_vec, false, tranc_id);
+  TwoMergeIterator iter_begin;
+  if (mem_iter_res.has_value()) {
+    iter_begin = TwoMergeIterator(
+        std::make_shared<HeapIterator>(mem_iter_res.value().first), heap_iter,
+        0);
+  } else {
+    iter_begin =
+        TwoMergeIterator(std::shared_ptr<HeapIterator>(), heap_iter, 0);
+  }
+  TwoMergeIterator iter_end{};
+  return std::pair<TwoMergeIterator, TwoMergeIterator>{iter_begin, iter_end};
 }
 
 Level_Iterator LSMEngine::begin(uint64_t tranc_id) {
   // TODO: Lab 4.7
-  throw std::runtime_error("Not implemented");
+  return Level_Iterator(shared_from_this(), 0);
 }
 
 Level_Iterator LSMEngine::end() {
   // TODO: Lab 4.7
-  throw std::runtime_error("Not implemented");
+  return Level_Iterator{};
 }
 
 /**

@@ -1,55 +1,21 @@
-# source ~/tiny-lsm/test/test_gdb.gdb
-# b engine.cpp:541 if (*iter).first.c_str()=="key2920"
+# (gdb) source ~/tiny-lsm/test/test_gdb.gdb
+catch throw std::runtime_error
 
-
-
+shell echo -n "" > /home/seriok/tiny-lsm/test/gdb_log.txt
+handle SIGSEGV stop print nopass
 set logging file /home/seriok/tiny-lsm/test/gdb_log.txt
 set logging overwrite on 
 set logging on
+ set print object on
+
 set $lcnt=0
-b test_lsm.cpp:77 if i==2920
-commands
-    b engine.cpp:141 if sst_id==63
-    commands
-    end
-    continue
-end
 
-run
+
+run --gtest_filter=LSMTest.MonotonyPredicate
+shell echo -n "############################## INFORMATION OF BREAKPOINTS #############################"
+shell echo -n "\n"
+info b
 delete
 
 
-# ----------------------------------------------------------------
-set logging file /home/seriok/tiny-lsm/test/gdb_log.txt
-set logging overwrite on 
-set logging on
-set $lcnt=0
-b sst_iterator.cpp:282
-commands
-    set $lcnt++
-    p iter.key()
-    p iter.value()
-    p iter.m_sst->get_sst_id()
-    continue
-end
 
-delete
-
-b test_lsm.cpp:77 if i==2920
-commands
-    b engine.cpp:137
-    commands
-        b engine.cpp:143
-        commands
-            b engine.cpp:147
-            commands
-
-            end
-            continue
-        end
-        continue
-    end
-    continue
-end
-
-delete

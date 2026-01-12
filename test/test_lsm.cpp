@@ -53,7 +53,7 @@ TEST_F(LSMTest, BasicOperations) {
 // Test persistence across restarts
 TEST_F(LSMTest, Persistence) {
   std::unordered_map<std::string, std::string> kvs;
-  int num = 20000;
+  int num = 30000;
   {
     LSM lsm(test_dir);
     for (int i = 0; i < num; ++i) {
@@ -63,8 +63,8 @@ TEST_F(LSMTest, Persistence) {
       kvs[key] = value;
 
       // 删除之前被10整除的key
-      if (i % 10 == 0 && i != 0) {
-        std::string del_key = "key" + std::to_string(i - 10);
+      if (i >= 30 && i % 10 == 0) {
+        std::string del_key = "key" + std::to_string(i - 30);
         lsm.remove(del_key);
         kvs.erase(del_key);
       }

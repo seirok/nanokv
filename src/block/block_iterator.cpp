@@ -103,7 +103,9 @@ BlockIterator::value_type BlockIterator::operator*() const {
 }
 
 // 可以通过这个确认current_index就是offsets中的索引
-bool BlockIterator::is_end() { return current_index == block->offsets.size(); }
+bool BlockIterator::is_end() {
+  return current_index == block->offsets.size() || !this->block;
+}
 
 void BlockIterator::update_current() const {
   // TODO: Lab3.2 更新当前指针

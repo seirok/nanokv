@@ -314,6 +314,9 @@ HeapIterator MemTable::begin(uint64_t tranc_id) {
     }
     ++idx;
   }
+  if (vec.empty()) {
+    return HeapIterator{};
+  }
   return HeapIterator(vec, false, 0);
 }
 
@@ -380,7 +383,7 @@ MemTable::iters_monotony_predicate(
   if (item_vec.empty()) {
     return std::nullopt;
   }
-  auto head = HeapIterator(item_vec, true, 0);
+  auto head = HeapIterator(item_vec, false, 0);
   auto tail =
       HeapIterator{}; // auto [begin, end] = iters_monotony_predicate(pred);
                       // for(auto it=begin;!it->is_end();++it) it->is_end():

@@ -65,7 +65,6 @@ bool TwoMergeIterator::choose_it_a() {
     return true;
   }
   return (**it_a).first < (**it_b).first; // 比较 key
-  return false;
 }
 
 void TwoMergeIterator::skip_it_b() {
@@ -108,7 +107,14 @@ bool TwoMergeIterator::operator==(const BaseIterator &other) const {
   if (!oth_ptr) { // 类型不匹配
     return false;
   }
-  // 这个要求在迭代器相等运算符函数里就要判断为空时是否相等
+  //
+  if (this->is_end() && other.is_end()) {
+    return true;
+  }
+  if (this->is_end() || other.is_end()) {
+    return false;
+  }
+  // 这个要求在对应迭代器相等运算符函数里就要判断为空时是否相等
   if (this->it_a == oth_ptr->it_a && this->it_b == oth_ptr->it_b) {
     return true;
   }
@@ -177,9 +183,11 @@ void TwoMergeIterator::update_current() const {
   } else if (this->it_b->is_end()) {
     this->current = std::make_shared<value_type>(this->it_a->operator*());
   } else {
-    this->current = (**it_a).first <= (**it_b).first
-                        ? std::make_shared<value_type>(this->it_a->operator*())
-                        : std::make_shared<value_type>(this->it_b->operator*());
+    if ((**it_a).first <= (**it_b).first) {
+      this->current = std::make_shared<value_type>(**it_a);
+    } else {
+      this->current = std::make_shared<value_type>(**it_b);
+    }
   }
 }
 } // namespace tiny_lsm

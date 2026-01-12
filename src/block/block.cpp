@@ -90,7 +90,7 @@ std::string Block::get_first_key() {
 }
 
 size_t Block::get_offset_at(size_t idx) const {
-  if (idx > offsets.size()) {
+  if (idx >= offsets.size()) {
     throw std::runtime_error("idx out of offsets range");
   }
   return offsets[idx];
@@ -328,14 +328,18 @@ Block::get_monotony_predicate_iters(
   if (left >= entry_num || right <= 0) {
     return std::nullopt;
   }
-  return std::make_pair<std::shared_ptr<BlockIterator>,
-                        std::shared_ptr<BlockIterator>>(
-      std::make_shared<BlockIterator>(
-          shared_from_this(), this->get_key_at(this->get_offset_at(left)),
-          tranc_id),
-      std::make_shared<BlockIterator>(
-          shared_from_this(), this->get_key_at(this->get_offset_at(right)),
-          tranc_id));
+  auto left_iter = std::make_shared<BlockIterator>(
+      shared_from_this(), this->get_key_at(this->get_offset_at(left)),
+      tranc_id);
+  auto right_iter = std::make_shared<BlockIterator>();
+  if (right < this->offsets.size()) {
+    right_iter = std::make_shared<BlockIterator>(
+        shared_from_this(), this->get_key_at(this->get_offset_at(right)),
+        tranc_id);
+  }
+
+  return std::pair<std::shared_ptr<BlockIterator>,
+                   std::shared_ptr<BlockIterator>>{left_iter, right_iter};
 }
 
 Block::Entry Block::get_entry_at(size_t offset) const {
@@ -361,6 +365,6 @@ BlockIterator Block::begin(uint64_t tranc_id) {
 
 BlockIterator Block::end() {
   // TODO Lab 3.2 获取end迭代器
-  return BlockIterator(shared_from_this(), "", 0);
+  return BlockIterator();
 }
 } // namespace tiny_lsm
