@@ -8,14 +8,12 @@ set logging overwrite on
 set logging on
  set print object on
 
-set $lcnt=0
 
-
-run --gtest_filter=LSMTest.MonotonyPredicate
+run --gtest_filter=BloomFilterTest.ComprehensiveTest
 shell echo -n "############################## INFORMATION OF BREAKPOINTS #############################"
 shell echo -n "\n"
 info b
 delete
 
-
+bloom_filter.cpp:24
 
