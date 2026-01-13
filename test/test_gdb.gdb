@@ -9,11 +9,10 @@ set logging on
  set print object on
 
 
-run --gtest_filter=BloomFilterTest.ComprehensiveTest
+run --gtest_filter=LSMTest.Persistence
 shell echo -n "############################## INFORMATION OF BREAKPOINTS #############################"
 shell echo -n "\n"
 info b
 delete
 
-bloom_filter.cpp:24
 

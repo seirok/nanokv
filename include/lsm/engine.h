@@ -110,6 +110,7 @@ public:
   void clear();
   void flush();
   void flush_all();
+  double get_hit_rate();
 
   // 开启一个事务
   std::shared_ptr<TranContext>

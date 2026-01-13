@@ -92,6 +92,7 @@ TEST_F(LSMTest, Persistence) {
 
   // Query a not exist key
   EXPECT_FALSE(lsm.get("nonexistent").has_value());
+  // std::cout << "Hit Rate: " << lsm.get_hit_rate() << std::endl;
 }
 
 // Test large scale operations

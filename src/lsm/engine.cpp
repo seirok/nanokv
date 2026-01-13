@@ -99,6 +99,7 @@ LSMEngine::~LSMEngine() = default;
 std::optional<std::pair<std::string, uint64_t>>
 LSMEngine::get(const std::string &key, uint64_t tranc_id) {
   // TODO: Lab 4.2 查询
+
   // 1. 先在 memtable 中查询
   auto sk_iter = memtable.get(key, tranc_id);
   if (sk_iter.is_valid()) {
@@ -748,4 +749,5 @@ LSM::begin_tran(const IsolationLevel &isolation_level) {
 }
 
 void LSM::set_log_level(const std::string &level) { reset_log_level(level); }
+double LSM::get_hit_rate() { return engine->block_cache->hit_rate(); }
 } // namespace tiny_lsm

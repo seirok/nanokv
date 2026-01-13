@@ -52,6 +52,7 @@ std::shared_ptr<SST> SST::open(size_t sst_id, FileObj file,
   sst->meta_block_offset = meta_offset;
   sst->first_key = sst_first_key;
   sst->last_key = sst_last_key;
+  sst->block_cache = block_cache;
   return sst;
 }
 
@@ -74,7 +75,12 @@ std::shared_ptr<SST> SST::create_sst_with_meta_only(
 std::shared_ptr<Block> SST::read_block(size_t block_idx) {
   // TODO: Lab 3.6 根据 block 的 id 读取一个 `Block`
   // SST类只是对SST文件的描述类，并不储存实际数据
-  // 读取offset
+  // 根据 block 的id 读取其在二进制文件中对应的 offset
+  // 先在 Block Cache 中查询
+  auto res = block_cache->get(sst_id, block_idx);
+  if (res) {
+    return res;
+  }
   const auto &meta_entry = this->meta_entries[block_idx];
   size_t offset = meta_entry.offset;
 
@@ -90,8 +96,13 @@ std::shared_ptr<Block> SST::read_block(size_t block_idx) {
   // 从sst文件中读取block的二进制数据
   auto data = this->file.read_to_slice(offset, length);
 
-  // 解码为Block对象
+  // 解码为 Block 对象
   auto block_read = Block::decode(data);
+
+  // 将其放入 Block Cache 中
+  block_cache->put(sst_id, block_idx, block_read);
+
+  //
   return block_read;
 }
 
@@ -292,6 +303,7 @@ SSTBuilder::build(size_t sst_id, const std::string &path,
   sst->sst_id = sst_id;
   sst->first_key = this->first_key;
   sst->last_key = this->last_key;
+  sst->block_cache = block_cache;
 
   return sst;
 }
