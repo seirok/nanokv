@@ -1,13 +1,16 @@
 // include/utils/bloom_filter.cpp
 
 #include "../..//include/utils/bloom_filter.h"
+#include <bits/stdint-uintn.h>
 #include <cstddef>
 #include <cstring>
 #include <functional>
 #include <iostream>
 #include <math.h>
 #include <numeric>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace tiny_lsm {
 
@@ -77,13 +80,34 @@ size_t BloomFilter::hash(const std::string &key, size_t idx) const {
 // 编码布隆过滤器为 std::vector<uint8_t>
 std::vector<uint8_t> BloomFilter::encode() {
   // TODO: Lab 4.9: 编码布隆过滤器
-  return std::vector<uint8_t>();
+  std::vector<uint8_t> encodes;
+  uint32_t encodes_len = num_bits_;
+  auto p = reinterpret_cast<const uint8_t *>(&encodes_len);
+  for (int i = 0; i < 4; i++) {
+    encodes.push_back(p[i]);
+  }
+  for (auto bit : bits_) {
+    uint8_t data = static_cast<bool>(bit);
+    encodes.push_back(data);
+  }
+
+  return encodes;
 }
 
 // 从 std::vector<uint8_t> 解码布隆过滤器
 BloomFilter BloomFilter::decode(const std::vector<uint8_t> &data) {
   BloomFilter bf;
   // TODO: Lab 4.9: 解码布隆过滤器
+  uint32_t encodes_len = 0;
+  if (data.size() >= 4) {
+    encodes_len = *reinterpret_cast<const uint32_t *>(data.data());
+  } else {
+    throw std::runtime_error("BloomFilter::decode: Not enough data");
+  }
+  for (int i = 0; i < encodes_len; i++) {
+    bf.bits_.push_back(static_cast<bool>(data[i + 4]));
+  }
+  bf.num_bits_ = encodes_len;
   return bf;
 }
 } // namespace tiny_lsm

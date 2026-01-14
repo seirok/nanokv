@@ -302,7 +302,7 @@ uint64_t LSMEngine::flush() {
 
   size_t new_sst_id = next_sst_id++;
 
-  SSTBuilder sst_builder(TomlConfig::getInstance().getLsmBlockSize(), false);
+  SSTBuilder sst_builder(TomlConfig::getInstance().getLsmBlockSize(), true);
   auto path = get_sst_path(new_sst_id, 0);
   auto sst = this->memtable.flush_last(sst_builder, path, new_sst_id,
                                        this->block_cache);

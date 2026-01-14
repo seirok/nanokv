@@ -8,7 +8,6 @@ set logging overwrite on
 set logging on
  set print object on
 
-
 run --gtest_filter=LSMTest.Persistence
 shell echo -n "############################## INFORMATION OF BREAKPOINTS #############################"
 shell echo -n "\n"

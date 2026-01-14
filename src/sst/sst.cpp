@@ -27,19 +27,30 @@ std::shared_ptr<SST> SST::open(size_t sst_id, FileObj file,
   // | Block 1 | Block 2 |...| Block 5 | meta-section | meta-offset |
 
   auto sst = std::make_shared<SST>();
+  // 从二进制数据中读取 bloom section offset (4 bytes)
+  uint32_t bloom_offset;
+  const auto &vec_bloom_offset =
+      file.read_to_slice(file.size() - sizeof(uint32_t), sizeof(uint32_t));
+  auto p = reinterpret_cast<uint8_t *>(&bloom_offset);
+  for (int i = 0; i < vec_bloom_offset.size(); i++) {
+    p[i] = vec_bloom_offset[i];
+  }
+  // 读取bloom section
+  const auto &bloom_data = file.read_to_slice(
+      bloom_offset, file.size() - sizeof(uint32_t) - bloom_offset);
 
   // 从二进制数据中读取meta offset
   uint32_t meta_offset;
   const auto &vec_offset =
-      file.read_to_slice(file.size() - sizeof(uint32_t), sizeof(uint32_t));
-  auto p = reinterpret_cast<uint8_t *>(&meta_offset);
+      file.read_to_slice(bloom_offset - sizeof(uint32_t), sizeof(uint32_t));
+  p = reinterpret_cast<uint8_t *>(&meta_offset);
   for (int i = 0; i < vec_offset.size(); i++) {
     p[i] = vec_offset[i];
   }
 
   // 读取meta_entries
   const auto &meta_entries_data = file.read_to_slice(
-      meta_offset, file.size() - sizeof(uint32_t) - meta_offset);
+      meta_offset, bloom_offset - sizeof(uint32_t) - meta_offset);
   sst->meta_entries = BlockMeta::decode_meta_from_slice(meta_entries_data);
 
   // 获取sst的first_key 和 last_key
@@ -265,7 +276,8 @@ std::shared_ptr<SST>
 SSTBuilder::build(size_t sst_id, const std::string &path,
                   std::shared_ptr<BlockCache> block_cache) {
   // TODO 3.5 构建一个SST
-  // SST = block1 + block2 + ... + meta section + meta-offset(4 bytes)
+  // SST = block1 + block2 + ... + meta section + meta-offset(4 bytes) + bloom
+  // section + bloom offset
   // 构建完之后将SST写入文件里，该文件对象FileObj由SST类管理
 
   auto sst = std::make_shared<SST>();
@@ -294,6 +306,23 @@ SSTBuilder::build(size_t sst_id, const std::string &path,
   file_content.insert(file_content.end(), offset_vec.begin(), offset_vec.end());
 
   // 此时file_content: block1 + block2 + meta section + meta-offset(4 bytes)
+  // 插入Bloom Filter
+  if (bloom_filter) {
+    uint32_t bloom_offset = file_content.size();
+    auto bloom_encodes = bloom_filter->encode();
+    file_content.insert(file_content.end(), bloom_encodes.begin(),
+                        bloom_encodes.end());
+
+    // 最后插入长度固定为4字节的 offset, 是 bloom section 在 sst 文件中的 offset
+    std::vector<uint8_t> bloom_offset_vec(sizeof(uint32_t));
+    auto p_bloom_off = reinterpret_cast<const uint8_t *>(&bloom_offset);
+    for (int i = 0; i < bloom_offset_vec.size(); i++) {
+      bloom_offset_vec[i] = p_bloom_off[i];
+    }
+    file_content.insert(file_content.end(), bloom_offset_vec.begin(),
+                        bloom_offset_vec.end());
+  }
+
   // 写入sst文件
   FileObj file = FileObj::create_and_write(path, file_content);
 
