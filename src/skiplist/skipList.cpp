@@ -134,7 +134,8 @@ void SkipList::put(const std::string &key, const std::string &value,
   std::vector<std::shared_ptr<SkipListNode>> prev(max_level);
   auto result = findGreaterOrEqual(key, tranc_id, prev);
 
-  if (result && result->key_ == key) { // 已有相同节点存在
+  if (result && result->key_ == key &&
+      result->tranc_id_ == tranc_id) { // 已有相同节点存在
     this->size_bytes += value.size() - result->value_.size();
     result->value_ = value;
     return;
@@ -171,11 +172,17 @@ SkipListIterator SkipList::get(const std::string &key, uint64_t tranc_id) {
   // TODO: 并且你后续需要额外实现SkipListIterator中的TODO部分(Lab1.2)
   std::vector<std::shared_ptr<SkipListNode>> prev(max_level);
   auto result = findGreaterOrEqual(key, tranc_id, prev);
-  if (result && result->key_ == key) {
-    return SkipListIterator{result};
-  } else {
-    return SkipListIterator{};
+  while (result) {
+    if (result->key_ == key) {
+      if (result->tranc_id_ <= tranc_id || tranc_id == 0) {
+        return SkipListIterator{result};
+      }
+    } else {
+      return SkipListIterator{};
+    }
+    result = result->forward_[0];
   }
+  return SkipListIterator{};
 }
 
 // 删除键值对
