@@ -169,9 +169,19 @@ std::string Block::get_value_at(size_t offset) const {
 uint64_t Block::get_tranc_id_at(size_t offset) const {
   // TODO Lab 3.1 从指定偏移量获取entry的tranc_id
   // ? 你不需要理解tranc_id的具体含义, 直接返回即可
-  // 注意！！！ 这里的offset 是紧靠着tranc_id 8字节后的下一个entry的起始地址
+  // offset 是在编码的字节数组中的偏移量
+  uint16_t key_len;
+  memcpy(&key_len, data.data() + offset, sizeof(uint16_t));
+
+  // 计算value长度的位置
+  size_t value_len_pos = offset + sizeof(uint16_t) + key_len;
+  uint16_t value_len;
+  memcpy(&value_len, data.data() + value_len_pos, sizeof(uint16_t));
+
+  // 计算事务id的位置
+  size_t tranc_id_pos = value_len_pos + sizeof(uint16_t) + value_len;
   uint64_t tranc_id;
-  memcpy(&tranc_id, this->data.data() + offset - 8, sizeof(uint64_t));
+  memcpy(&tranc_id, data.data() + tranc_id_pos, sizeof(uint64_t));
   return tranc_id;
 }
 
@@ -186,7 +196,46 @@ int Block::compare_key_at(size_t offset, const std::string &target) const {
 int Block::adjust_idx_by_tranc_id(size_t idx, uint64_t tranc_id) {
   // TODO Lab3.1 不需要在Lab3.1中实现, 只是进行标记,
   // ? 后续实现事务后需要更新这里的实现
-  return -1;
+  if (idx >= offsets.size()) {
+    return -1; // 索引超出范围
+  }
+
+  auto target_key = get_key_at(offsets[idx]);
+
+  if (tranc_id != 0) {
+    auto cur_tranc_id = get_tranc_id_at(offsets[idx]);
+
+    if (cur_tranc_id <= tranc_id) {
+      // 当前记录可见，向前查找更接近的目标
+      size_t prev_idx = idx;
+      while (prev_idx > 0 && is_same_key(prev_idx - 1, target_key)) {
+        prev_idx--;
+        auto new_tranc_id = get_tranc_id_at(offsets[prev_idx]);
+        if (new_tranc_id > tranc_id) {
+          return prev_idx + 1; // 更新的记录不可见
+        }
+      }
+      return prev_idx;
+    } else {
+      // 当前记录不可见，向后查找
+      size_t next_idx = idx + 1;
+      while (next_idx < offsets.size() && is_same_key(next_idx, target_key)) {
+        auto new_tranc_id = get_tranc_id_at(offsets[next_idx]);
+        if (new_tranc_id <= tranc_id) {
+          return next_idx; // 找到可见记录
+        }
+        next_idx++;
+      }
+      return -1; // 没有找到满足条件的记录
+    }
+  } else {
+    // 没有开启事务的话, 直接选择最大的事务id的记录返回
+    size_t prev_idx = idx;
+    while (prev_idx > 0 && is_same_key(prev_idx - 1, target_key)) {
+      prev_idx--;
+    }
+    return prev_idx;
+  }
 }
 
 bool Block::is_same_key(size_t idx, const std::string &target_key) const {
@@ -219,42 +268,17 @@ std::optional<size_t> Block::get_idx_binary(const std::string &key,
     auto offset = this->offsets[mid]; // data 里的offset
     auto str = get_key_at(offset);
     uint64_t t_id;
-    if (mid == this->offsets.size() - 1) {
-      t_id = get_tranc_id_at(this->data.size());
-    } else {
-      t_id = get_tranc_id_at(this->offsets[mid + 1]);
-    }
 
     if (str < key) { // str=="ap"  key==
       left = mid + 1;
     } else if (str == key) {
-      if (tranc_id == 0) { // tranc_id为0，说明其要查找对应最新的key-value
-        if (mid == 0) { // 最左侧的元素
-          return mid;
-        }
-        size_t k = 1;
-        while (true) {
-          auto k_str = get_key_at(this->offsets[mid - k]);
-          if (k_str < key) {
-            return mid - k + 1;
-          } else if (k_str == key) {
-            if (mid == k)
-              return 0;
-          } else {
-            std::cout << "Block::get_idx_binary: Logic error" << std::endl;
-          }
-          k++;
-        }
-      }
-      if (t_id < tranc_id) { // t_id==1, tranc_id==3     orange3(^)   orange1
-        right = mid - 1;
-        continue;
-      } else if (t_id > tranc_id) {
-        left = mid + 1;
-        continue;
+      auto new_mid = adjust_idx_by_tranc_id(mid, tranc_id);
+      if (new_mid == -1) {
+        return std::nullopt;
       } else {
-        return mid;
+        return new_mid;
       }
+
     } else {
       right = mid - 1;
     }
@@ -281,8 +305,8 @@ Block::iters_preffix(uint64_t tranc_id, const std::string &preffix) {
 
 // 返回第一个满足谓词的位置和最后一个满足谓词的位置
 // 如果不存在, 范围nullptr
-// 谓词作用于key, 且保证满足谓词的结果只在一段连续的区间内, 例如前缀匹配的谓词
-// 返回的区间是闭区间, 开区间需要手动对返回值自增
+// 谓词作用于key, 且保证满足谓词的结果只在一段连续的区间内,
+// 例如前缀匹配的谓词 返回的区间是闭区间, 开区间需要手动对返回值自增
 // predicate返回值:
 //   0: 满足谓词
 //   >0: 不满足谓词, 需要向右移动

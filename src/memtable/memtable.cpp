@@ -383,7 +383,7 @@ MemTable::iters_monotony_predicate(
   if (item_vec.empty()) {
     return std::nullopt;
   }
-  auto head = HeapIterator(item_vec, false, 0);
+  auto head = HeapIterator(item_vec, false, tranc_id);
   auto tail =
       HeapIterator{}; // auto [begin, end] = iters_monotony_predicate(pred);
                       // for(auto it=begin;!it->is_end();++it) it->is_end():

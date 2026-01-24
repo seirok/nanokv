@@ -80,40 +80,22 @@ HeapIterator::value_type HeapIterator::operator*() const {
 BaseIterator &HeapIterator::operator++() {
   // TODO: Lab2.2 实现 ++ 重载
   // it当前指向的item一定不是空的
-  if (this->items.empty()) {
+
+  // ! 当前实现，要求：
+  // 当前迭代器的current != nullptr
+  if (!current) {
+    throw std::runtime_error("&HeapIterator::operator++(): null current");
+  }
+  //
+  while (!items.empty() &&
+         (items.top().key_ == current->first ||
+          (items.top().tranc_id_ > max_tranc_id_ && max_tranc_id_ != 0))) {
+    items.pop();
+  }
+  if (items.empty()) {
     this->current = nullptr;
     return *this;
   }
-  //
-  std::string key = this->items.top().key_;
-  //  std::string value = this->items.top().value_;
-  do {
-    this->items.pop(); // 删除重复的堆顶元素
-    if (this->items.empty()) {
-      this->current = nullptr;
-      return *this;
-    }
-  } while (this->items.top().key_ == key);
-  // 跳过待删除元素
-  if (skip_delete) {
-    std::string del_key = "";
-    while (true) { // 删掉所有会删除的键值对
-      const auto &top_item = this->items.top();
-      if (top_item.key_ == del_key) {
-        ;
-      } else if (top_item.value_ == "") {
-        del_key = top_item.key_;
-      } else {
-        break;
-      }
-      this->items.pop();
-      if (this->items.empty()) {
-        this->current = nullptr;
-        return *this;
-      }
-    }
-  }
-
   const auto &top_item = this->items.top(); // 下一个真正会迭代到的元素
   this->current->first = top_item.key_;
   this->current->second = top_item.value_;

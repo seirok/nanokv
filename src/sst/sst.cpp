@@ -122,6 +122,10 @@ int SST::find_block_idx(const std::string &key) {
   // TODO: Lab 3.6 二分查找
   // ? 给定一个 `key`, 返回其所属的 `block` 的索引
   // ? 如果没有找到包含该 `key` 的 Block，返回-1
+  bool contained = bloom_filter->possibly_contains(key);
+  if (!contained) {
+    return -1;
+  }
   int left = 0;
   int right = this->meta_entries.size() - 1;
   while (left <= right) {
