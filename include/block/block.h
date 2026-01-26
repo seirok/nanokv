@@ -87,5 +87,6 @@ public:
   iters_preffix(uint64_t tranc_id, const std::string &preffix);
 
   BlockIterator end();
+  std::vector<std::string> print_block();
 };
 } // namespace tiny_lsm

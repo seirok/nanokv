@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -94,6 +95,7 @@ private:
   std::atomic<uint64_t> max_flushed_tranc_id_ = 0;
   std::atomic<uint64_t> max_finished_tranc_id_ = 0;
   std::map<uint64_t, std::shared_ptr<TranContext>> activeTrans_;
+  std::set<uint64_t> flushedTrancIds_;
   FileObj tranc_id_file_;
 };
 

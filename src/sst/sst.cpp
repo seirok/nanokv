@@ -4,6 +4,7 @@
 #include "../../include/sst/sst_iterator.h"
 #include "block/block.h"
 #include "block/blockmeta.h"
+#include "utils/bloom_filter.h"
 #include <algorithm>
 #include <bits/stdint-uintn.h>
 #include <cstddef>
@@ -12,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <string>
 
 namespace tiny_lsm {
 
@@ -64,6 +66,8 @@ std::shared_ptr<SST> SST::open(size_t sst_id, FileObj file,
   sst->first_key = sst_first_key;
   sst->last_key = sst_last_key;
   sst->block_cache = block_cache;
+  sst->bloom_filter =
+      std::make_shared<BloomFilter>(BloomFilter::decode(bloom_data));
   return sst;
 }
 
@@ -88,10 +92,13 @@ std::shared_ptr<Block> SST::read_block(size_t block_idx) {
   // SST类只是对SST文件的描述类，并不储存实际数据
   // 根据 block 的id 读取其在二进制文件中对应的 offset
   // 先在 Block Cache 中查询
-  auto res = block_cache->get(sst_id, block_idx);
-  if (res) {
-    return res;
+  if (block_cache) {
+    auto res = block_cache->get(sst_id, block_idx);
+    if (res) {
+      return res;
+    }
   }
+
   const auto &meta_entry = this->meta_entries[block_idx];
   size_t offset = meta_entry.offset;
 
@@ -111,9 +118,10 @@ std::shared_ptr<Block> SST::read_block(size_t block_idx) {
   auto block_read = Block::decode(data);
 
   // 将其放入 Block Cache 中
-  block_cache->put(sst_id, block_idx, block_read);
+  if (block_cache) {
+    block_cache->put(sst_id, block_idx, block_read);
+  }
 
-  //
   return block_read;
 }
 
@@ -177,6 +185,30 @@ SstIterator SST::end() {
   auto sst_it = SstIterator(shared_from_this(), 0);
   sst_it.m_block_it = nullptr;
   return sst_it;
+}
+
+std::vector<std::string> SST::print_sst() {
+  std::vector<std::string> res;
+  res.emplace_back("################## Basic Infomation #################\n");
+  res.emplace_back("Key Range: ");
+  res.emplace_back("[" + first_key + "," + last_key + "]" + "\n");
+  res.emplace_back("Number of Blocks: " + std::to_string(meta_entries.size()) +
+                   "\n");
+  res.emplace_back("#####################################################\n");
+
+  for (size_t i = 0; i < meta_entries.size(); i++) {
+    auto block = read_block(i);
+    auto block_str = block->print_block();
+    std::stringstream ss;
+    ss << "Block " << i << "\n";
+    res.push_back(ss.str());
+    for (const auto &str : block_str) {
+
+      res.push_back(str);
+    }
+    res.push_back("\n");
+  }
+  return res;
 }
 
 std::pair<uint64_t, uint64_t> SST::get_tranc_id_range() const {

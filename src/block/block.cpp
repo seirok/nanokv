@@ -391,4 +391,20 @@ BlockIterator Block::end() {
   // TODO Lab 3.2 获取end迭代器
   return BlockIterator();
 }
+
+std::vector<std::string> Block::print_block() {
+  std::vector<std::string> res;
+  res.emplace_back("[");
+  for (size_t i = 0; i < offsets.size(); i++) {
+    res.emplace_back("(");
+    res.push_back(get_key_at(offsets[i]));
+    res.emplace_back(",");
+    res.push_back(get_value_at(offsets[i]));
+    res.emplace_back(",");
+    res.push_back(std::to_string(get_tranc_id_at(offsets[i])));
+    res.emplace_back(")");
+  }
+  res.emplace_back("]");
+  return res;
+}
 } // namespace tiny_lsm

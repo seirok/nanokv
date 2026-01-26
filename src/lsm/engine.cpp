@@ -7,6 +7,7 @@
 #include "../../include/sst/sst.h"
 #include "../../include/sst/sst_iterator.h"
 #include "iterator/iterator.h"
+#include "lsm/transaction.h"
 #include "lsm/two_merge_iterator.h"
 #include "spdlog/spdlog.h"
 #include <algorithm>
@@ -36,6 +37,9 @@ LSMEngine::LSMEngine(std::string path) : data_dir(path) {
 
   for (const auto &file : std::filesystem::directory_iterator(path)) {
     std::string filename = file.path().filename().string();
+    if (!filename.starts_with("sst_")) {
+      continue;
+    }
     size_t dot_pos = filename.find('.');
     // 提取level
     std::string level_str =
@@ -744,8 +748,8 @@ LSM::lsm_iters_monotony_predicate(
 std::shared_ptr<TranContext>
 LSM::begin_tran(const IsolationLevel &isolation_level) {
   // TODO: xx
-
-  return {};
+  return std::make_shared<TranContext>(tran_manager_->getNextTransactionId(),
+                                       engine, tran_manager_, isolation_level);
 }
 
 void LSM::set_log_level(const std::string &level) { reset_log_level(level); }

@@ -90,6 +90,13 @@ target("redis")
     add_packages("toml11", "spdlog")
     add_includedirs("include", {public = true})
 
+target("sst_visual")
+    set_kind("static")  -- 生成静态库
+    add_deps("sst")
+    add_files("src/visual/*.cpp")
+    add_packages("toml11", "spdlog")
+    add_includedirs("include", {public = true})
+
 -- 定义动态链接库目标
 target("lsm_shared")
     set_kind("shared")
@@ -103,6 +110,8 @@ target("lsm_shared")
         os.cp("include", path.join(target:installdir(), "include/toni-lsm"))
         os.cp(target:targetfile(), path.join(target:installdir(), "lib"))
     end)
+
+
 
 -- 定义测试
 target("test_config")
@@ -210,6 +219,14 @@ target("test_wal")
     add_includedirs("include")
     add_packages("gtest")
     add_packages("toml11", "spdlog")
+
+-- 定义可视化
+target("test_sst_visual")
+    set_kind("binary")
+    set_group("tests")
+    add_files("test/test_sst_visual.cpp")
+    add_deps("sst_visual","sst")  
+    add_includedirs("include")
 
 -- 定义 示例
 target("example")

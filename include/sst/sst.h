@@ -97,6 +97,7 @@ public:
 
   SstIterator begin(uint64_t tranc_id);
   SstIterator end();
+  std::vector<std::string> print_sst();
 
   std::pair<uint64_t, uint64_t> get_tranc_id_range() const;
 };
