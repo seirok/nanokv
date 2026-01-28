@@ -128,7 +128,7 @@ std::shared_ptr<Block> SST::read_block(size_t block_idx) {
 int SST::find_block_idx(const std::string &key) {
   // 先在布隆过滤器判断key是否存在
   // TODO: Lab 3.6 二分查找
-  // ? 给定一个 `key`, 返回其所属的 `block` 的索引
+  // ? 给定一个 `key`, 返回其所属的 `block` 的左边界索引
   // ? 如果没有找到包含该 `key` 的 Block，返回-1
   bool contained = bloom_filter->possibly_contains(key);
   if (!contained) {
@@ -140,11 +140,15 @@ int SST::find_block_idx(const std::string &key) {
     int mid = (left + right) / 2;
     const auto &block = this->meta_entries[mid];
     if (key >= block.first_key && key <= block.last_key) {
-      return mid;
-    } else if (left == right) {
-      return -1;
+      int prev = mid - 1;
+      while (prev >= left && (key >= meta_entries[prev].first_key &&
+                              key <= meta_entries[prev].last_key)) {
+        prev--;
+      }
+      prev++;
+      return prev;
     } else if (key < block.first_key) {
-      right = mid;
+      right = mid - 1;
     } else {
       left = mid + 1;
     }

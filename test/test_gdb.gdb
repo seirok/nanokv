@@ -9,9 +9,14 @@ set logging overwrite on
 set logging on
  set print object on
 
+delete 
+
+b engine.cpp:176
+commands
+end
 
 run --gtest_filter=LSMTest.Persistence
 info b
-delete
+
 
 

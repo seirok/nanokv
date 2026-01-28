@@ -3,6 +3,7 @@
 #include "../iterator/iterator.h"
 #include "../sst/sst_iterator.h"
 
+#include <bits/stdint-uintn.h>
 #include <memory>
 
 namespace tiny_lsm {
@@ -25,6 +26,7 @@ public:
   // 跳过当前不可见事务的id (如果开启了事务功能)
   void skip_by_tranc_id();
   void skip_it_b();
+  uint64_t tranc_id();
 
   virtual BaseIterator &operator++() override;
   virtual bool operator==(const BaseIterator &other) const override;

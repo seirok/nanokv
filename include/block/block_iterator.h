@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../iterator/iterator.h"
+#include <bits/stdint-uintn.h>
 #include <cstdint>
 #include <iterator>
 #include <memory>
@@ -37,6 +38,7 @@ public:
   bool operator!=(const BlockIterator &other) const;
   value_type operator*() const;
   bool is_end();
+  uint64_t get_tranc_id();
 
 private:
   void update_current() const;

@@ -130,6 +130,7 @@ bool Block::add_entry(const std::string &key, const std::string &value,
   this->data.push_back(v2);
   std::vector<uint8_t> val_vec(value.begin(), value.end());
   this->data.insert(this->data.end(), val_vec.begin(), val_vec.end());
+
   p = reinterpret_cast<const uint8_t *>(&tranc_id);
   for (size_t i = 0; i < (sizeof(uint64_t) / sizeof(uint8_t)); i++) {
     this->data.push_back(p[i]);

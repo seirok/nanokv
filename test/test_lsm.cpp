@@ -53,7 +53,7 @@ TEST_F(LSMTest, BasicOperations) {
 // Test persistence across restarts
 TEST_F(LSMTest, Persistence) {
   std::unordered_map<std::string, std::string> kvs;
-  int num = 30000;
+  int num = 100000;
   {
     LSM lsm(test_dir);
     for (int i = 0; i < num; ++i) {
@@ -76,7 +76,12 @@ TEST_F(LSMTest, Persistence) {
   for (int i = 0; i < num; ++i) {
     std::string key = "key" + std::to_string(i);
     if (kvs.find(key) != kvs.end()) {
-      EXPECT_EQ(lsm.get(key, false).value(), kvs[key]);
+      auto res = lsm.get(key, false);
+      if (!res.has_value()) {
+        std::cout << "key" << i << " exist but not found" << std::endl;
+        exit(-1);
+      }
+      EXPECT_EQ(res.value(), kvs[key]);
     } else {
       if (key == "key4410") {
         // debug

@@ -120,7 +120,7 @@ LSMEngine::get(const std::string &key, uint64_t tranc_id) {
     }
   }
 
-  // 2. 在 engine 管理的sst文件中查询
+  // 2. 在 Level 0 的sst文件中查询
   for (auto sst_id : this->level_sst_ids[0]) {
     auto sst = this->ssts[sst_id];
     auto sst_it = sst->get(key, tranc_id);
@@ -140,30 +140,55 @@ LSMEngine::get(const std::string &key, uint64_t tranc_id) {
 
   // 3. 在其他level 的sst文件中查询
   for (size_t level = 1; level <= cur_max_level; level++) {
-    std::deque<size_t> l_sst_ids = level_sst_ids[level];
-    for (int i = l_sst_ids.size() - 1; i >= 0; i--) {
-      auto sst_id = l_sst_ids[i];
-      auto sst = this->ssts[sst_id];
-      if (key >= sst->get_first_key() && key <= sst->get_last_key()) {
-        auto sst_it = sst->get(key, tranc_id);
-        if (sst_it != sst->end()) {
-          const auto &value = sst_it->second;
-          if (value == "") {
-            spdlog::trace("LSMEngine--"
-                          "get({},{}): key is deleted or do not "
-                          "exist , returning "
-                          "from l0 sst{}",
-                          key, tranc_id, sst_id);
-            return std::nullopt;
-          } else {
-            return std::pair<std::string, uint64_t>(value, tranc_id);
-          }
+    std::deque<size_t> l_sst_ids =
+        level_sst_ids[level]; // ex: {137, 138, 139, 140, 141, 142, 143, 144,
+                              // 145, 146, 147, 148, 149, 150, 151}
+    std::vector<size_t> l_sst_ids_vec{l_sst_ids.begin(), l_sst_ids.end()};
+    int l = 0, r = l_sst_ids_vec.size() - 1;
+    while (l <= r) {
+      int mid = (l + r) / 2;
+      auto sst = ssts[l_sst_ids_vec[mid]];
+      if (key < sst->get_first_key()) {
+        r = mid - 1;
+      } else if (key > sst->get_last_key()) {
+        l = mid + 1;
+      } else { // 向两侧寻找
+        // 寻找左边界
+        int prev = mid - 1;
+        while (prev >= l &&
+               (key >= ssts[l_sst_ids_vec[prev]]->get_first_key() &&
+                key <= ssts[l_sst_ids_vec[prev]]->get_last_key())) {
+          prev--;
         }
+        prev++;
+        // 寻找右边界
+        int next = mid + 1;
+        while (next <= r &&
+               (key >= ssts[l_sst_ids_vec[next]]->get_first_key() &&
+                key <= ssts[l_sst_ids_vec[next]]->get_last_key())) {
+          next++;
+        }
+        next--;
+        // [prev, next] 为存在key的SST文件id在l_sst_ids_vec中的索引范围
+        // 在左边界查询即可（利用Level >=1中SST文件 key 和 tranc_id 的排布规律
+        for (int i = prev; i <= next; i++) {
+          auto key_sst = ssts[l_sst_ids_vec[prev]];
+          auto sst_it = key_sst->get(key, tranc_id);
+          if (sst_it.is_end()) {
+            continue;
+          }
+          if (sst_it->second == "") {
+            return std::nullopt;
+          }
+          return std::pair<std::string, uint64_t>(sst_it->second,
+                                                  sst_it.get_tranc_id());
+        }
+        return std::nullopt;
       }
     }
   }
   return std::nullopt;
-}
+} // namespace tiny_lsm
 
 std::vector<
     std::pair<std::string, std::optional<std::pair<std::string, uint64_t>>>>
@@ -581,7 +606,7 @@ LSMEngine::gen_sst_from_iter(BaseIterator &iter, size_t target_sst_size,
   auto new_sst_builder =
       SSTBuilder(TomlConfig::getInstance().getLsmBlockSize(), true);
   while (iter.is_valid() && !iter.is_end()) {
-    new_sst_builder.add((*iter).first, (*iter).second, 0);
+    new_sst_builder.add((*iter).first, (*iter).second, iter.get_tranc_id());
     ++iter;
 
     if (new_sst_builder.estimated_size() >= target_sst_size) {

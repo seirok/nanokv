@@ -17,6 +17,8 @@ public:
   // 将可视化sst数据写入到指定路径下
   bool write(const std::string &);
 
+  void clear(const std::string &);
+
 private:
   std::string file_path_;
   std::string output_path_;

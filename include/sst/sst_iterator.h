@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <sys/types.h>
 #include <utility>
 #include <vector>
 
@@ -51,6 +52,7 @@ public:
   void seek(const std::string &key);
   std::string key();
   std::string value();
+  uint64_t tranc_id();
 
   virtual BaseIterator &operator++() override;
   virtual bool operator==(const BaseIterator &other) const override;

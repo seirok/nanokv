@@ -3,6 +3,7 @@
 #include "block/block.h"
 #include "block/block_iterator.h"
 #include "iterator/iterator.h"
+#include <bits/stdint-uintn.h>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -136,21 +137,35 @@ void SstIterator::seek_first() {
 
 void SstIterator::seek(const std::string &key) {
   // TODO: Lab 3.6 将迭代器定位到指定key的位置
-  int idx = this->m_sst->find_block_idx(key);
-  if (idx == -1) {
+  int left_idx = m_sst->find_block_idx(key);
+  if (left_idx == -1) {
     m_block_it = nullptr;
     m_block_idx = m_sst->num_blocks();
     return;
   }
   // 这里的idx并不代表真正找到了，只能说明待查询键存在于某个block的范围里
-  // 至于block是否真正包含该键，还要进一步验证
-  m_block_idx = idx;
-  auto block = m_sst->read_block(m_block_idx);
-  m_block_it = std::make_shared<BlockIterator>(block, key, this->max_tranc_id_);
-  if (m_block_it->is_end()) {
-    m_block_it = nullptr;
+  // 有几种情况：
+  // 1. key在block的key range 里，但block并没有真正包含该key
+  // 2. block包含该key，但不一定就是最接近查询事务id的record
+  // 3. 从左边界开始查找，
+  // 利用SST的key-tranc_id分布规律，就能找到最接近查询事务id的record
+  // TODO：后续可以添加右边界，减小搜索范围
+  for (int i = left_idx; i <= m_sst->num_blocks() - 1; i++) {
+    auto block = m_sst->read_block(i);
+    auto block_iter =
+        std::make_shared<BlockIterator>(block, key, max_tranc_id_);
+    if (block_iter->is_end()) {
+      continue;
+    }
+    m_block_idx = i;
+    m_block_it = block_iter;
+    return;
   }
-}
+
+  m_block_it = nullptr;
+  m_block_idx = m_sst->num_blocks();
+  return;
+} // namespace tiny_lsm
 
 std::string SstIterator::key() {
   if (!m_block_it) {
@@ -166,6 +181,12 @@ std::string SstIterator::value() {
   return (*m_block_it)->second;
 }
 
+uint64_t SstIterator::tranc_id() {
+  if (!m_block_it) {
+    throw std::runtime_error("SstIterator::tranc_id()--Iterator is invalid");
+  }
+  return m_block_it->get_tranc_id();
+}
 BaseIterator &SstIterator::operator++() {
   // TODO: Lab 3.6 实现迭代器自增
   if (!m_block_it) { // 添加空指针检查
@@ -229,7 +250,12 @@ SstIterator::value_type SstIterator::operator*() const {
 
 IteratorType SstIterator::get_type() const { return IteratorType::SstIterator; }
 
-uint64_t SstIterator::get_tranc_id() const { return max_tranc_id_; }
+uint64_t SstIterator::get_tranc_id() const {
+  if (!m_block_it) {
+    throw std::runtime_error("SstIterator::tranc_id()--Iterator is invalid");
+  }
+  return m_block_it->get_tranc_id();
+}
 bool SstIterator::is_end() const { return !m_block_it; }
 
 bool SstIterator::is_valid() const {
@@ -278,9 +304,10 @@ SstIterator::merge_sst_iterator(std::vector<SstIterator> iter_vec,
   std::vector<SearchItem> item_vec;
   for (auto &iter : iter_vec) {
     while (iter.is_valid() && !iter.is_end()) {
-      item_vec.push_back(SearchItem(
-          iter.key(), iter.value(), -iter.m_sst->get_sst_id(), 0,
-          tranc_id)); // ! 此处的level暂时没有作用, 都作用于同一层的比较
+      item_vec.push_back(
+          SearchItem(iter.key(), iter.value(), -iter.m_sst->get_sst_id(), 0,
+                     iter.get_tranc_id())); // ! 此处的level暂时没有作用,
+                                            // 都作用于同一层的比较
       ++iter;
     }
   }

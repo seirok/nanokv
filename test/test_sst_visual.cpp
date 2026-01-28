@@ -4,6 +4,7 @@
 int main(int argc, char *argv[]) {
   Visual vis{};
   auto output_directory = std::string(argv[2]);
+  vis.clear(output_directory);
   for (const auto &entry :
        fs::recursive_directory_iterator(std::string(argv[1]))) {
     std::string filename = entry.path().filename().string();

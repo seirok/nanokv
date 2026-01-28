@@ -398,7 +398,8 @@ void SkipList::print_skiplist() {
     std::cout << "Level " << level << ": ";
     auto current = head->forward_[level];
     while (current) {
-      std::cout << current->key_;
+      std::cout << "(" << current->key_ << "," << current->value_ << ","
+                << current->tranc_id_ << ")";
       current = current->forward_[level];
       if (current) {
         std::cout << " -> ";

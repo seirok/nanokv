@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bits/stdint-uintn.h>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -88,6 +89,7 @@ private:
                       std::greater<SearchItem>>
       items;
   mutable std::shared_ptr<value_type> current; // 用于存储当前元素
+  uint64_t cur_tranc_id_ = 0;
   uint64_t max_tranc_id_ = 0;
   bool skip_delete = true;
 };

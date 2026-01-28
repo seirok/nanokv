@@ -19,7 +19,8 @@ bool operator>(const SearchItem &a, const SearchItem &b) {
   // TODO: Lab2.2 实现比较规则
   if (a.key_ > b.key_)
     return true;
-  if (a.key_ == b.key_ && a.idx_ > b.idx_)
+  if (a.key_ == b.key_ &&
+      a.tranc_id_ < b.tranc_id_) // 相同的key中，事务id越大，在优先队列中越靠前
     return true;
   else
     return false;
@@ -33,7 +34,7 @@ bool operator==(const SearchItem &a, const SearchItem &b) {
 // *************************** HeapIterator ***************************
 HeapIterator::HeapIterator(std::vector<SearchItem> item_vec, bool skip_delete,
                            uint64_t max_tranc_id)
-    : max_tranc_id_(max_tranc_id), skip_delete(skip_delete) {
+    : max_tranc_id_(max_tranc_id), skip_delete(false) {
   // TODO: Lab2.2 实现 HeapIterator 构造函数
   for (const auto &item : item_vec) {
     items.push(item);
@@ -45,6 +46,7 @@ HeapIterator::HeapIterator(std::vector<SearchItem> item_vec, bool skip_delete,
     if (!skip_delete) {
       this->current =
           std::make_shared<value_type>(items.top().key_, items.top().value_);
+      cur_tranc_id_ = items.top().tranc_id_;
       return;
     }
     if (items.top().value_ != "") { // 去除前面所有的待删除键值对
@@ -86,12 +88,14 @@ BaseIterator &HeapIterator::operator++() {
   if (!current) {
     throw std::runtime_error("&HeapIterator::operator++(): null current");
   }
-  //
-  while (!items.empty() &&
-         (items.top().key_ == current->first ||
-          (items.top().tranc_id_ > max_tranc_id_ && max_tranc_id_ != 0))) {
-    items.pop();
-  }
+  // max_tranc_id_为0时，事务功能关闭，不依据事务id滤除记录
+  items.pop();
+  // while (!items.empty() &&
+  //        ((items.top().key_ == current->first &&
+  //          items.top().tranc_id_ == cur_tranc_id_) ||
+  //         (items.top().tranc_id_ > max_tranc_id_ && max_tranc_id_ != 0))) {
+  //   items.pop();
+  // }
   if (items.empty()) {
     this->current = nullptr;
     return *this;
@@ -99,6 +103,7 @@ BaseIterator &HeapIterator::operator++() {
   const auto &top_item = this->items.top(); // 下一个真正会迭代到的元素
   this->current->first = top_item.key_;
   this->current->second = top_item.value_;
+  cur_tranc_id_ = top_item.tranc_id_;
   return *this;
 }
 
@@ -166,5 +171,5 @@ IteratorType HeapIterator::get_type() const {
   return IteratorType::HeapIterator;
 }
 
-uint64_t HeapIterator::get_tranc_id() const { return max_tranc_id_; }
+uint64_t HeapIterator::get_tranc_id() const { return cur_tranc_id_; }
 } // namespace tiny_lsm

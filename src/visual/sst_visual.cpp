@@ -38,3 +38,18 @@ bool Visual::write(const std::string &output_path) {
   }
   return true;
 }
+
+void Visual::clear(const std::string &dir) {
+  for (const auto &entry : fs::directory_iterator(dir)) {
+    try {
+      if (fs::is_directory(entry.path())) {
+        fs::remove_all(entry.path()); // 递归删除子目录
+      } else {
+        fs::remove(entry.path()); // 删除文件
+      }
+    } catch (const fs::filesystem_error &e) {
+      std::cerr << "删除失败: " << entry.path() << " - " << e.what()
+                << std::endl;
+    }
+  }
+}

@@ -1,5 +1,6 @@
 #include "../../include/block/block_iterator.h"
 #include "../../include/block/block.h"
+#include <bits/stdint-uintn.h>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -105,6 +106,12 @@ BlockIterator::value_type BlockIterator::operator*() const {
 // 可以通过这个确认current_index就是offsets中的索引
 bool BlockIterator::is_end() {
   return current_index == block->offsets.size() || !this->block;
+}
+
+uint64_t BlockIterator::get_tranc_id() {
+  size_t offset = this->block->offsets[this->current_index];
+  auto tranc_id = this->block->get_tranc_id_at(offset);
+  return tranc_id;
 }
 
 void BlockIterator::update_current() const {

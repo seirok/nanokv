@@ -1,6 +1,7 @@
 #include "../../include/lsm/two_merge_iterator.h"
 #include "logger/logger.h"
 #include "spdlog/spdlog.h"
+#include <bits/stdint-uintn.h>
 #include <stdexcept>
 
 namespace tiny_lsm {
@@ -89,8 +90,11 @@ BaseIterator &TwoMergeIterator::operator++() {
     ++(*it_a);
   } else {
     if ((**it_a).first == (**it_b).first) {
-      ++(*it_a);
-      ++(*it_b);
+      if (it_a->get_tranc_id() <= it_b->get_tranc_id()) {
+        ++(*it_b); // 为了保证SST文件相同的key中，事务ID从左至右依次减小的排布规律
+      } else {
+        ++(*it_a);
+      }
     } else if ((**it_a).first < (**it_b).first) {
       ++(*it_a);
     } else {
@@ -139,7 +143,24 @@ IteratorType TwoMergeIterator::get_type() const {
   return IteratorType::TwoMergeIterator;
 }
 
-uint64_t TwoMergeIterator::get_tranc_id() const { return max_tranc_id_; }
+uint64_t TwoMergeIterator::get_tranc_id() const {
+  if (it_b->is_end() && it_a->is_end()) {
+    throw std::runtime_error("TwoMergeIterator::get_tranc_id(): Out of bound");
+  }
+  if (it_a->is_end()) {
+    return it_b->get_tranc_id();
+  }
+  if (it_b->is_end()) {
+    return it_a->get_tranc_id();
+  }
+  if ((**it_a).first < (**it_b).first) {
+    return it_a->get_tranc_id();
+  } else if ((**it_a).first > (**it_b).first) {
+    return it_b->get_tranc_id();
+  } else {
+    return std::max(it_b->get_tranc_id(), it_a->get_tranc_id());
+  }
+}
 
 bool TwoMergeIterator::is_end() const {
   if (it_a == nullptr && it_b == nullptr) {
