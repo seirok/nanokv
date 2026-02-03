@@ -1,5 +1,6 @@
 #include "../../include/sst/sst_iterator.h"
 #include "../../include/sst/sst.h"
+#include "basic.h"
 #include "block/block.h"
 #include "block/block_iterator.h"
 #include "iterator/iterator.h"
@@ -28,8 +29,8 @@ std::optional<std::pair<SstIterator, SstIterator>> sst_iters_monotony_predicate(
   int r_right = meta_entries.size() - 1;
   bool flag_left = false;
   bool flag_right = false;
-  SstIterator left(sst, tranc_id);
-  SstIterator right(sst, tranc_id);
+  SstIterator left(sst);
+  SstIterator right(sst);
 
   // 寻找左边界
   while (l_left <= r_left) {
@@ -108,18 +109,18 @@ std::optional<std::pair<SstIterator, SstIterator>> sst_iters_monotony_predicate(
   return std::make_pair(left, right);
 }
 
-SstIterator::SstIterator(std::shared_ptr<SST> sst, uint64_t tranc_id)
-    : m_sst(sst), m_block_idx(0), m_block_it(nullptr), max_tranc_id_(tranc_id) {
+SstIterator::SstIterator(std::shared_ptr<SST> sst)
+    : m_sst(sst), m_block_idx(0), m_block_it(nullptr), max_tranc_id_(0) {
   if (m_sst) {
     seek_first();
   }
 }
 
 SstIterator::SstIterator(std::shared_ptr<SST> sst, const std::string &key,
-                         uint64_t tranc_id)
-    : m_sst(sst), m_block_idx(0), m_block_it(nullptr), max_tranc_id_(tranc_id) {
+                         std::shared_ptr<SnapShot> read_view)
+    : m_sst(sst), m_block_idx(0), m_block_it(nullptr), max_tranc_id_(0) {
   if (m_sst) {
-    seek(key);
+    seek(key, read_view);
   }
 }
 
@@ -135,7 +136,8 @@ void SstIterator::seek_first() {
   this->m_block_it = std::make_shared<BlockIterator>(block->begin());
 }
 
-void SstIterator::seek(const std::string &key) {
+void SstIterator::seek(const std::string &key,
+                       std::shared_ptr<SnapShot> read_view) {
   // TODO: Lab 3.6 将迭代器定位到指定key的位置
   int left_idx = m_sst->find_block_idx(key);
   if (left_idx == -1) {
@@ -150,10 +152,9 @@ void SstIterator::seek(const std::string &key) {
   // 3. 从左边界开始查找，
   // 利用SST的key-tranc_id分布规律，就能找到最接近查询事务id的record
   // TODO：后续可以添加右边界，减小搜索范围
-  for (int i = left_idx; i <= m_sst->num_blocks() - 1; i++) {
+  for (int i = left_idx; i < m_sst->num_blocks(); i++) {
     auto block = m_sst->read_block(i);
-    auto block_iter =
-        std::make_shared<BlockIterator>(block, key, max_tranc_id_);
+    auto block_iter = std::make_shared<BlockIterator>(block, key, read_view);
     if (block_iter->is_end()) {
       continue;
     }
@@ -198,7 +199,7 @@ BaseIterator &SstIterator::operator++() {
     if (m_block_idx < m_sst->num_blocks()) {
       // 读取下一个block
       auto next_block = m_sst->read_block(m_block_idx);
-      BlockIterator new_blk_it(next_block, 0, max_tranc_id_);
+      BlockIterator new_blk_it(next_block, 0);
       (*m_block_it) = new_blk_it;
     } else {
       // 没有下一个block

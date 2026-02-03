@@ -67,7 +67,7 @@ public:
   pointer operator->() const;
   virtual value_type operator*() const override;
   BaseIterator &operator++() override;
-  BaseIterator operator++(int) = delete;
+  BaseIterator &operator++(int) = delete;
   virtual bool operator==(const BaseIterator &other) const override;
   virtual bool operator!=(const BaseIterator &other) const override;
 

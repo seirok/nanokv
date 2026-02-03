@@ -1,11 +1,13 @@
 #pragma once
 
+#include "../basic.h"
 #include "../iterator/iterator.h"
 #include <bits/stdint-uintn.h>
 #include <cstdint>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -22,9 +24,9 @@ public:
   using reference = const value_type &;
 
   // 构造函数
-  BlockIterator(std::shared_ptr<Block> b, size_t index, uint64_t tranc_id);
+  BlockIterator(std::shared_ptr<Block> b, size_t index);
   BlockIterator(std::shared_ptr<Block> b, const std::string &key,
-                uint64_t tranc_id);
+                std::shared_ptr<SnapShot> read_view);
   // BlockIterator(std::shared_ptr<Block> b, uint64_t tranc_id);
   BlockIterator()
       : block(nullptr), current_index(0), tranc_id_(0) {} // end iterator

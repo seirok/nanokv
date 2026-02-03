@@ -2,9 +2,11 @@
 
 #include "../memtable/memtable.h"
 #include "../sst/sst.h"
+#include "basic.h"
 #include "compact.h"
 #include "transaction.h"
 #include "two_merge_iterator.h"
+#include <bits/stdint-uintn.h>
 #include <cstddef>
 #include <deque>
 #include <map>
@@ -32,8 +34,8 @@ public:
   LSMEngine(std::string path);
   ~LSMEngine();
 
-  std::optional<std::pair<std::string, uint64_t>> get(const std::string &key,
-                                                      uint64_t tranc_id);
+  std::optional<std::pair<std::string, uint64_t>>
+  get(const std::string &key, std::shared_ptr<SnapShot> read_view);
   std::vector<
       std::pair<std::string, std::optional<std::pair<std::string, uint64_t>>>>
   get_batch(const std::vector<std::string> &keys, uint64_t tranc_id);
@@ -89,13 +91,11 @@ public:
   LSM(std::string path);
   ~LSM();
 
-  std::optional<std::string> get(const std::string &key,
-                                 bool tranc_off = false);
+  std::optional<std::string> get(const std::string &key, uint64_t tranc_id);
   std::vector<std::pair<std::string, std::optional<std::string>>>
   get_batch(const std::vector<std::string> &keys);
 
-  void put(const std::string &key, const std::string &value,
-           bool tranc_off = false);
+  void put(const std::string &key, const std::string &value, uint64_t tranc_id);
   void put_batch(const std::vector<std::pair<std::string, std::string>> &kvs);
 
   void remove(const std::string &key);

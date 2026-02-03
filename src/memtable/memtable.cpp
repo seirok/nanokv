@@ -4,12 +4,14 @@
 #include "../../include/iterator/iterator.h"
 #include "../../include/skiplist/skiplist.h"
 #include "../../include/sst/sst.h"
+#include "basic.h"
 #include "spdlog/spdlog.h"
 #include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <shared_mutex>
 #include <sys/types.h>
 #include <unordered_set>
@@ -61,22 +63,23 @@ void MemTable::put_batch(
   return;
 }
 
-SkipListIterator MemTable::cur_get_(const std::string &key, uint64_t tranc_id) {
+SkipListIterator MemTable::cur_get_(const std::string &key,
+                                    std::shared_ptr<SnapShot> read_view) {
   // 检查当前活跃的memtable
   // TODO: Lab2.1 从活跃跳表中查询
   if (!this->current_table) { // 活跃表为空
     return SkipListIterator{};
   }
-  return this->current_table->get(key, tranc_id);
+  return this->current_table->get(key, read_view);
 }
 
 SkipListIterator MemTable::frozen_get_(const std::string &key,
-                                       uint64_t tranc_id) {
+                                       std::shared_ptr<SnapShot> read_view) {
   // TODO: Lab2.1 从冻结跳表中查询
   // ? 你需要尤其注意跳表的遍历顺序
   // ? tranc_id 参数可暂时忽略, 直接传递参数即可
   for (const auto &sk : this->frozen_tables) {
-    auto result = sk->get(key, tranc_id);
+    auto result = sk->get(key, read_view);
     if (result.is_valid()) {
       return result;
     }
@@ -84,30 +87,33 @@ SkipListIterator MemTable::frozen_get_(const std::string &key,
   return SkipListIterator{};
 }
 
-SkipListIterator MemTable::get(const std::string &key, uint64_t tranc_id) {
+SkipListIterator MemTable::get(const std::string &key,
+                               std::shared_ptr<SnapShot> read_view) {
   // TODO: Lab2.1 查询, 建议复用 cur_get_ 和 frozen_get_
   // ? 注意并发控制
   {
     std::shared_lock<std::shared_mutex> lock(cur_mtx);
-    auto result = this->cur_get_(key, tranc_id);
+    auto result = this->cur_get_(key, read_view);
     if (result.is_valid())
       return result;
   }
   {
     std::shared_lock<std::shared_mutex> lock(frozen_mtx);
-    auto result = this->frozen_get_(key, tranc_id);
+    auto result = this->frozen_get_(key, read_view);
     return result;
   }
 }
 
-SkipListIterator MemTable::get_(const std::string &key, uint64_t tranc_id) {
+SkipListIterator MemTable::get_(const std::string &key,
+                                std::shared_ptr<SnapShot> read_view) {
   // TODO: Lab2.1 查询, 无锁版本
-  return this->current_table->get(key, tranc_id);
+  return this->current_table->get(key, read_view);
 }
 
 std::vector<
     std::pair<std::string, std::optional<std::pair<std::string, uint64_t>>>>
-MemTable::get_batch(const std::vector<std::string> &keys, uint64_t tranc_id) {
+MemTable::get_batch(const std::vector<std::string> &keys,
+                    std::shared_ptr<SnapShot> read_view) {
 
   spdlog::trace("MemTable--get_batch with {} keys", keys.size());
   std::vector<
@@ -119,7 +125,7 @@ MemTable::get_batch(const std::vector<std::string> &keys, uint64_t tranc_id) {
   std::shared_lock<std::shared_mutex> slock1(cur_mtx);
   for (size_t idx = 0; idx < keys.size(); idx++) {
     auto key = keys[idx];
-    auto cur_res = cur_get_(key, tranc_id);
+    auto cur_res = cur_get_(key, read_view);
     if (cur_res.is_valid()) {
       // 值存在且不为空
       results.emplace_back(
@@ -150,7 +156,7 @@ MemTable::get_batch(const std::vector<std::string> &keys, uint64_t tranc_id) {
       continue; // 如果在活跃表中已经找到，则跳过
     }
     auto key = keys[idx];
-    auto frozen_result = frozen_get_(key, tranc_id);
+    auto frozen_result = frozen_get_(key, read_view);
     if (frozen_result.is_valid()) {
       // 值存在且不为空
       results[idx] =

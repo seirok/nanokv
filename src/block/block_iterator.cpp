@@ -1,5 +1,6 @@
 #include "../../include/block/block_iterator.h"
 #include "../../include/block/block.h"
+#include "basic.h"
 #include <bits/stdint-uintn.h>
 #include <cstdint>
 #include <memory>
@@ -8,11 +9,8 @@
 class Block;
 
 namespace tiny_lsm {
-BlockIterator::BlockIterator(std::shared_ptr<Block> b, size_t index,
-                             uint64_t tranc_id)
-    : block(b), current_index(index), tranc_id_(tranc_id),
-      cached_value(std::nullopt) {
-  skip_by_tranc_id();
+BlockIterator::BlockIterator(std::shared_ptr<Block> b, size_t index)
+    : block(b), current_index(index), tranc_id_(0), cached_value(std::nullopt) {
 }
 
 /**
@@ -35,11 +33,11 @@ BlockIterator::BlockIterator(std::shared_ptr<Block> b, size_t index,
  */
 
 BlockIterator::BlockIterator(std::shared_ptr<Block> b, const std::string &key,
-                             uint64_t tranc_id)
-    : block(b), tranc_id_(tranc_id), cached_value(std::nullopt) {
+                             std::shared_ptr<SnapShot> read_view)
+    : block(b), tranc_id_(0), cached_value(std::nullopt) {
   // TODO: Lab3.2 创建迭代器时直接移动到指定的key位置
   // ? 你需要借助之前实现的 Block 类的成员函数
-  auto idx = block->get_idx_binary(key, tranc_id); // idx是offsets中的索引
+  auto idx = block->get_idx_binary(key, read_view); // idx是offsets中的索引
   if (idx.has_value()) {
     this->current_index = idx.value();
   } else {
@@ -48,12 +46,6 @@ BlockIterator::BlockIterator(std::shared_ptr<Block> b, const std::string &key,
             .size(); // 构造成end迭代器（因为end()函数用""来构造）
   }
 }
-
-// BlockIterator::BlockIterator(std::shared_ptr<Block> b, uint64_t tranc_id)
-//     : block(b), current_index(0), tranc_id_(tranc_id),
-//       cached_value(std::nullopt) {
-//   skip_by_tranc_id();
-// }
 
 BlockIterator::pointer BlockIterator::operator->() const {
   // TODO: Lab3.2 -> 重载

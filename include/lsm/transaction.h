@@ -1,8 +1,10 @@
 #pragma once
-
+#include "../basic.h"
 #include "../utils/files.h"
 #include "../wal/wal.h"
+#include "basic.h"
 #include <atomic>
+#include <bits/stdint-uintn.h>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -41,6 +43,7 @@ public:
   bool commit(bool test_fail = false);
   bool abort();
   enum IsolationLevel get_isolation_level();
+  void updateSnapshot();
 
 public:
   std::shared_ptr<LSMEngine> engine_;
@@ -51,6 +54,7 @@ public:
   bool isCommited = false;
   bool isAborted = false;
   enum IsolationLevel isolation_level_;
+  SnapShot read_view_;
 
 private:
   std::unordered_map<std::string,
@@ -62,6 +66,8 @@ private:
 };
 
 class TranManager : public std::enable_shared_from_this<TranManager> {
+  friend class TranContext;
+
 public:
   TranManager(std::string data_dir);
   ~TranManager();
@@ -69,12 +75,15 @@ public:
   void set_engine(std::shared_ptr<LSMEngine> engine);
   std::shared_ptr<TranContext> new_tranc(const IsolationLevel &isolation_level);
 
-  uint64_t getNextTransactionId();
+  uint64_t getNextTransactionId(bool);
   uint64_t get_max_flushed_tranc_id();
   uint64_t get_max_finished_tranc_id_();
+  std::shared_ptr<TranContext> get_trancContext(uint64_t);
 
   void update_max_finished_tranc_id(uint64_t tranc_id);
   void update_max_flushed_tranc_id(uint64_t tranc_id);
+  void update_active_trans(uint64_t, std::shared_ptr<TranContext>);
+  void erase_active_tran_id(uint64_t);
 
   bool write_to_wal(const std::vector<Record> &records);
 

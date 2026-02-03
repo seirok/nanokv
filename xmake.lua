@@ -228,6 +228,14 @@ target("test_sst_visual")
     add_deps("sst_visual","sst")  
     add_includedirs("include")
 
+target("test_transaction")
+    set_kind("binary")
+    set_group("tests")
+    add_files("test/test_transaction.cpp")
+    add_deps("lsm")  
+    add_includedirs("include")
+    add_packages("gtest")
+
 -- 定义 示例
 target("example")
     set_kind("binary")

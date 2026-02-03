@@ -1,14 +1,15 @@
 #pragma once
 
+#include "../basic.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
-
 /***
 Refer to https://skyzh.github.io/mini-lsm/week1-03-block.html for memory layout
 
@@ -49,7 +50,7 @@ private:
   int compare_key_at(size_t offset, const std::string &target) const;
 
   // 根据id的可见性调整位置
-  int adjust_idx_by_tranc_id(size_t idx, uint64_t tranc_id);
+  int adjust_idx_by_tranc_id(size_t idx, std::shared_ptr<SnapShot> read_view);
 
   bool is_same_key(size_t idx, const std::string &target_key) const;
 
@@ -65,14 +66,14 @@ public:
   size_t get_offset_at(size_t idx) const;
   bool add_entry(const std::string &key, const std::string &value,
                  uint64_t tranc_id, bool force_write);
-  std::optional<std::string> get_value_binary(const std::string &key,
-                                              uint64_t tranc_id);
+  std::optional<std::string>
+  get_value_binary(const std::string &key, std::shared_ptr<SnapShot> read_view);
 
   size_t size() const;
   size_t cur_size() const;
   bool is_empty() const;
   std::optional<size_t> get_idx_binary(const std::string &key,
-                                       uint64_t tranc_id);
+                                       std::shared_ptr<SnapShot> read_view);
 
   // 按照谓词返回迭代器, 左闭右开
   std::optional<

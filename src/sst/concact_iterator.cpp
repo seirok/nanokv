@@ -6,8 +6,7 @@ namespace tiny_lsm {
 
 ConcactIterator::ConcactIterator(std::vector<std::shared_ptr<SST>> ssts,
                                  uint64_t tranc_id)
-    : ssts(ssts), cur_iter(nullptr, tranc_id), cur_idx(0),
-      max_tranc_id_(tranc_id) {
+    : ssts(ssts), cur_iter(nullptr), cur_idx(0), max_tranc_id_(tranc_id) {
   if (!this->ssts.empty()) {
     cur_iter = ssts[0]->begin(max_tranc_id_);
   }
@@ -19,7 +18,7 @@ BaseIterator &ConcactIterator::operator++() {
   if (this->cur_iter.is_end()) {
     this->cur_idx++;
     if (this->cur_idx < this->ssts.size()) {
-      this->cur_iter = SstIterator(this->ssts[cur_idx], max_tranc_id_);
+      this->cur_iter = SstIterator(this->ssts[cur_idx]);
     } else { // 已经遍历完了该层level所有的sst
       ;
     }

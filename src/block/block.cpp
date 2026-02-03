@@ -1,5 +1,6 @@
 #include "../../include/block/block.h"
 #include "../../include/block/block_iterator.h"
+#include "basic.h"
 #include <bits/stdint-uintn.h>
 #include <cstddef>
 #include <cstdint>
@@ -194,7 +195,8 @@ int Block::compare_key_at(size_t offset, const std::string &target) const {
 
 // 相同的key连续分布, 且相同的key的事务id从大到小排布
 // 这里的逻辑是找到最接近 tranc_id 的键值对的索引位置
-int Block::adjust_idx_by_tranc_id(size_t idx, uint64_t tranc_id) {
+int Block::adjust_idx_by_tranc_id(size_t idx,
+                                  std::shared_ptr<SnapShot> read_view) {
   // TODO Lab3.1 不需要在Lab3.1中实现, 只是进行标记,
   // ? 后续实现事务后需要更新这里的实现
   if (idx >= offsets.size()) {
@@ -202,30 +204,37 @@ int Block::adjust_idx_by_tranc_id(size_t idx, uint64_t tranc_id) {
   }
 
   auto target_key = get_key_at(offsets[idx]);
-
-  if (tranc_id != 0) {
+  auto recordIsLegal = [&](const uint64_t tranc_id) -> bool {
+    if (tranc_id < *read_view->active_trans_ids.begin()) {
+      return true;
+    }
+    if (tranc_id >= *read_view->active_trans_ids.rbegin()) {
+      return false;
+    }
+    auto it = read_view->active_trans_ids.find(tranc_id);
+    if (it == read_view->active_trans_ids.end()) {
+      return true;
+    }
+    if (*it == read_view->cur_tranc_id_) { // 当前record由当前事务所创建
+      return true;
+    }
+    return false;
+  };
+  if (!read_view) { // 视图开启
     auto cur_tranc_id = get_tranc_id_at(offsets[idx]);
-
-    if (cur_tranc_id <= tranc_id) {
-      // 当前记录可见，向前查找更接近的目标
-      size_t prev_idx = idx;
-      while (prev_idx > 0 && is_same_key(prev_idx - 1, target_key)) {
+    if (recordIsLegal(cur_tranc_id)) { // 当前记录可见，向前查找更接近的目标
+      size_t prev_idx = idx - 1;
+      while (prev_idx >= 0 && is_same_key(prev_idx, target_key) &&
+             recordIsLegal(get_tranc_id_at(offsets[idx]))) {
         prev_idx--;
-        auto new_tranc_id = get_tranc_id_at(offsets[prev_idx]);
-        if (new_tranc_id > tranc_id) {
-          return prev_idx + 1; // 更新的记录不可见
-        }
       }
+      prev_idx++;
       return prev_idx;
-    } else {
-      // 当前记录不可见，向后查找
+    } else { // 当前记录不可见，向后查找
       size_t next_idx = idx + 1;
-      while (next_idx < offsets.size() && is_same_key(next_idx, target_key)) {
-        auto new_tranc_id = get_tranc_id_at(offsets[next_idx]);
-        if (new_tranc_id <= tranc_id) {
-          return next_idx; // 找到可见记录
-        }
-        next_idx++;
+      while (next_idx < offsets.size() && is_same_key(next_idx, target_key) &&
+             recordIsLegal(get_tranc_id_at(offsets[idx]))) {
+        return next_idx;
       }
       return -1; // 没有找到满足条件的记录
     }
@@ -248,9 +257,10 @@ bool Block::is_same_key(size_t idx, const std::string &target_key) const {
 
 // 使用二分查找获取value
 // 要求在插入数据时有序插入
-std::optional<std::string> Block::get_value_binary(const std::string &key,
-                                                   uint64_t tranc_id) {
-  auto idx = get_idx_binary(key, tranc_id);
+std::optional<std::string>
+Block::get_value_binary(const std::string &key,
+                        std::shared_ptr<SnapShot> read_view) {
+  auto idx = get_idx_binary(key, read_view);
   if (!idx.has_value()) {
     return std::nullopt;
   }
@@ -258,8 +268,9 @@ std::optional<std::string> Block::get_value_binary(const std::string &key,
   return get_value_at(offsets[*idx]); // optional 对 * 有重载
 }
 
-std::optional<size_t> Block::get_idx_binary(const std::string &key,
-                                            uint64_t tranc_id) {
+std::optional<size_t>
+Block::get_idx_binary(const std::string &key,
+                      std::shared_ptr<SnapShot> read_view) {
   // TODO Lab 3.1 使用二分查找获取entry起始的索引offsets[idx], 返回在 offsets
   // 下的下标idx
   int left = 0;
@@ -273,7 +284,7 @@ std::optional<size_t> Block::get_idx_binary(const std::string &key,
     if (str < key) { // str=="ap"  key==
       left = mid + 1;
     } else if (str == key) {
-      auto new_mid = adjust_idx_by_tranc_id(mid, tranc_id);
+      auto new_mid = adjust_idx_by_tranc_id(mid, read_view);
       if (new_mid == -1) {
         return std::nullopt;
       } else {
@@ -354,13 +365,12 @@ Block::get_monotony_predicate_iters(
     return std::nullopt;
   }
   auto left_iter = std::make_shared<BlockIterator>(
-      shared_from_this(), this->get_key_at(this->get_offset_at(left)),
-      tranc_id);
+      shared_from_this(), this->get_key_at(this->get_offset_at(left)), nullptr);
   auto right_iter = std::make_shared<BlockIterator>();
   if (right < this->offsets.size()) {
     right_iter = std::make_shared<BlockIterator>(
         shared_from_this(), this->get_key_at(this->get_offset_at(right)),
-        tranc_id);
+        nullptr);
   }
 
   return std::pair<std::shared_ptr<BlockIterator>,
@@ -385,7 +395,7 @@ bool Block::is_empty() const { return offsets.empty(); }
 
 BlockIterator Block::begin(uint64_t tranc_id) {
   // TODO Lab 3.2 获取begin迭代器
-  return BlockIterator(shared_from_this(), get_first_key(), tranc_id);
+  return BlockIterator(shared_from_this(), get_first_key(), nullptr);
 }
 
 BlockIterator Block::end() {

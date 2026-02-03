@@ -6,6 +6,7 @@
 #include "../../include/sst/concact_iterator.h"
 #include "../../include/sst/sst.h"
 #include "../../include/sst/sst_iterator.h"
+#include "basic.h"
 #include "iterator/iterator.h"
 #include "lsm/transaction.h"
 #include "lsm/two_merge_iterator.h"
@@ -18,6 +19,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <sys/types.h>
 #include <utility>
 #include <vector>
 
@@ -101,11 +103,11 @@ LSMEngine::~LSMEngine() = default;
  * @see SST::get()
  */
 std::optional<std::pair<std::string, uint64_t>>
-LSMEngine::get(const std::string &key, uint64_t tranc_id) {
+LSMEngine::get(const std::string &key, std::shared_ptr<SnapShot> read_view) {
   // TODO: Lab 4.2 查询
 
   // 1. 先在 memtable 中查询
-  auto sk_iter = memtable.get(key, tranc_id);
+  auto sk_iter = memtable.get(key, read_view);
   if (sk_iter.is_valid()) {
     const auto &value = sk_iter.get_value();
     if (value != "") {
@@ -115,7 +117,7 @@ LSMEngine::get(const std::string &key, uint64_t tranc_id) {
       spdlog::trace("LSMEngine--"
                     "get({},{}): key is deleted, returning "
                     "from memtable",
-                    key, tranc_id);
+                    key, 0);
       return std::nullopt;
     }
   }
@@ -123,7 +125,7 @@ LSMEngine::get(const std::string &key, uint64_t tranc_id) {
   // 2. 在 Level 0 的sst文件中查询
   for (auto sst_id : this->level_sst_ids[0]) {
     auto sst = this->ssts[sst_id];
-    auto sst_it = sst->get(key, tranc_id);
+    auto sst_it = sst->get(key, read_view);
     if (sst_it != sst->end()) {
       const auto &value = sst_it->second;
       if (value == "") {
@@ -131,10 +133,10 @@ LSMEngine::get(const std::string &key, uint64_t tranc_id) {
                       "get({},{}): key is deleted or do not "
                       "exist , returning "
                       "from l0 sst{}",
-                      key, tranc_id, sst_id);
+                      key, 0, sst_id);
         return std::nullopt;
       }
-      return std::pair<std::string, uint64_t>(value, tranc_id);
+      return std::pair<std::string, uint64_t>(value, sst_it.get_tranc_id());
     }
   }
 
@@ -173,7 +175,7 @@ LSMEngine::get(const std::string &key, uint64_t tranc_id) {
         // 在左边界查询即可（利用Level >=1中SST文件 key 和 tranc_id 的排布规律
         for (int i = prev; i <= next; i++) {
           auto key_sst = ssts[l_sst_ids_vec[prev]];
-          auto sst_it = key_sst->get(key, tranc_id);
+          auto sst_it = key_sst->get(key, read_view);
           if (sst_it.is_end()) {
             continue;
           }
@@ -654,6 +656,7 @@ LSM::LSM(std::string path)
     : engine(std::make_shared<LSMEngine>(path)),
       tran_manager_(std::make_shared<TranManager>(path)) {
   // TODO: Lab 5.5 控制WAL重放与组件的初始化
+  tran_manager_->set_engine(engine);
 }
 
 LSM::~LSM() {
@@ -661,9 +664,21 @@ LSM::~LSM() {
   tran_manager_->write_tranc_id_file();
 }
 
-std::optional<std::string> LSM::get(const std::string &key, bool tranc_off) {
-  auto tranc_id = tranc_off ? 0 : tran_manager_->getNextTransactionId();
-  auto res = engine->get(key, tranc_id);
+std::optional<std::string> LSM::get(const std::string &key, uint64_t tranc_id) {
+  //  auto tranc_id = tranc_off ? 0 : tran_manager_->getNextTransactionId();
+  auto tranc_context = tran_manager_->get_trancContext(tranc_id);
+  std::optional<std::pair<std::string, uint64_t>> res;
+  if (tranc_context->isolation_level_ == IsolationLevel::READ_UNCOMMITTED) {
+    res = engine->get(key, nullptr);
+  } else if (tranc_context->isolation_level_ ==
+             IsolationLevel::READ_COMMITTED) {
+    tranc_context->updateSnapshot(); // 读已提交级别要求每次查询时生成新视图
+    res =
+        engine->get(key, std::make_shared<SnapShot>(tranc_context->read_view_));
+  } else {
+    res =
+        engine->get(key, std::make_shared<SnapShot>(tranc_context->read_view_));
+  }
 
   if (res.has_value()) {
     return res.value().first;
@@ -674,7 +689,7 @@ std::optional<std::string> LSM::get(const std::string &key, bool tranc_off) {
 std::vector<std::pair<std::string, std::optional<std::string>>>
 LSM::get_batch(const std::vector<std::string> &keys) {
   // 1. 获取事务ID
-  auto tranc_id = tran_manager_->getNextTransactionId();
+  auto tranc_id = tran_manager_->getNextTransactionId(true);
 
   // 2. 调用 engine 的批量查询接口
   auto batch_results = engine->get_batch(keys, tranc_id);
@@ -710,23 +725,27 @@ LSM::get_batch(const std::vector<std::string> &keys) {
  * @see LSM::remove()
  */
 void LSM::put(const std::string &key, const std::string &value,
-              bool tranc_off) {
-  auto tranc_id = tranc_off ? 0 : tran_manager_->getNextTransactionId();
-  engine->put(key, value, tranc_id);
+              uint64_t tranc_id) {
+  auto tranc_context = tran_manager_->get_trancContext(tranc_id);
+  if (tranc_context->isolation_level_ == IsolationLevel::READ_COMMITTED ||
+      tranc_context->isolation_level_ == IsolationLevel::READ_UNCOMMITTED) {
+    engine->put(key, value, tranc_id);
+  } else {
+  }
 }
 
 void LSM::put_batch(
     const std::vector<std::pair<std::string, std::string>> &kvs) {
-  auto tranc_id = tran_manager_->getNextTransactionId();
+  auto tranc_id = tran_manager_->getNextTransactionId(true);
   engine->put_batch(kvs, tranc_id);
 }
 void LSM::remove(const std::string &key) {
-  auto tranc_id = tran_manager_->getNextTransactionId();
+  auto tranc_id = tran_manager_->getNextTransactionId(true);
   engine->remove(key, tranc_id);
 }
 
 void LSM::remove_batch(const std::vector<std::string> &keys) {
-  auto tranc_id = tran_manager_->getNextTransactionId();
+  auto tranc_id = tran_manager_->getNextTransactionId(true);
   engine->remove_batch(keys, tranc_id);
 }
 
@@ -773,8 +792,7 @@ LSM::lsm_iters_monotony_predicate(
 std::shared_ptr<TranContext>
 LSM::begin_tran(const IsolationLevel &isolation_level) {
   // TODO: xx
-  return std::make_shared<TranContext>(tran_manager_->getNextTransactionId(),
-                                       engine, tran_manager_, isolation_level);
+  return tran_manager_->new_tranc(isolation_level);
 }
 
 void LSM::set_log_level(const std::string &level) { reset_log_level(level); }

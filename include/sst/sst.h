@@ -5,10 +5,14 @@
 #include "../block/blockmeta.h"
 #include "../utils/bloom_filter.h"
 #include "../utils/files.h"
+#include "basic.h"
+#include <bits/stdint-uintn.h>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
+#include <sys/types.h>
 #include <utility>
 #include <vector>
 
@@ -75,7 +79,7 @@ public:
   int find_block_idx(const std::string &key);
 
   // 根据key返回迭代器
-  SstIterator get(const std::string &key, uint64_t tranc_id);
+  SstIterator get(const std::string &key, std::shared_ptr<SnapShot> read_view);
 
   // 返回sst中block的数量
   size_t num_blocks() const;

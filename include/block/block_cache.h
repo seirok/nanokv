@@ -1,6 +1,7 @@
 #pragma once
 
 #include "block.h"
+#include <bits/stdint-uintn.h>
 #include <cstdint>
 #include <list>
 #include <memory>
@@ -18,6 +19,9 @@ struct CacheItem {
   int block_id;
   std::shared_ptr<Block> cache_block;
   uint64_t access_count; // 访问时间戳
+  CacheItem(int sid, int bid, std::shared_ptr<Block> cbk, uint64_t ac)
+      : sst_id(sid), block_id(bid), cache_block(cbk), access_count(ac) {}
+  CacheItem() = default;
 };
 
 // 自定义哈希函数

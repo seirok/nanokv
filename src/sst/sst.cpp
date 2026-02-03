@@ -2,6 +2,7 @@
 #include "../../include/config/config.h"
 #include "../../include/consts.h"
 #include "../../include/sst/sst_iterator.h"
+#include "basic.h"
 #include "block/block.h"
 #include "block/blockmeta.h"
 #include "utils/bloom_filter.h"
@@ -156,16 +157,17 @@ int SST::find_block_idx(const std::string &key) {
   return -1;
 }
 
-SstIterator SST::get(const std::string &key, uint64_t tranc_id) {
+SstIterator SST::get(const std::string &key,
+                     std::shared_ptr<SnapShot> read_view) {
   // TODO: Lab 3.6 根据查询`key`返回一个迭代器
   // ? 如果`key`不存在, 返回一个无效的迭代器即可
   auto self = shared_from_this();
-  auto sst_it = SstIterator(self, tranc_id);
+  auto sst_it = SstIterator(self);
   if (key < this->first_key || key > this->last_key) {
     return this->end();
   }
   // 即使key在范围里，也有可能没有查询到
-  sst_it = SstIterator(shared_from_this(), key, tranc_id);
+  sst_it = SstIterator(shared_from_this(), key, read_view);
   return sst_it;
 }
 
@@ -181,12 +183,12 @@ size_t SST::get_sst_id() const { return sst_id; }
 
 SstIterator SST::begin(uint64_t tranc_id) {
   // TODO: Lab 3.6 返回起始位置迭代器
-  return SstIterator(shared_from_this(), tranc_id);
+  return SstIterator(shared_from_this());
 }
 
 SstIterator SST::end() {
   // TODO: Lab 3.6 返回终止位置迭代器
-  auto sst_it = SstIterator(shared_from_this(), 0);
+  auto sst_it = SstIterator(shared_from_this());
   sst_it.m_block_it = nullptr;
   return sst_it;
 }

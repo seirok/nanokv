@@ -99,7 +99,7 @@ int SkipList::random_level() {
 }
 
 std::shared_ptr<SkipListNode>
-SkipList::findGreaterOrEqual(const std::string &key, uint64_t tranc_id,
+SkipList::findGreaterOrEqual(const std::string &key,
                              std::vector<std::shared_ptr<SkipListNode>> &prev) {
   int level = current_level - 1;
   auto cur = head;
@@ -132,7 +132,7 @@ void SkipList::put(const std::string &key, const std::string &value,
   auto new_node = std::make_shared<SkipListNode>(key, value, height, tranc_id);
 
   std::vector<std::shared_ptr<SkipListNode>> prev(max_level);
-  auto result = findGreaterOrEqual(key, tranc_id, prev);
+  auto result = findGreaterOrEqual(key, prev);
 
   if (result && result->key_ == key &&
       result->tranc_id_ == tranc_id) { // 已有相同节点存在
@@ -163,7 +163,8 @@ void SkipList::put(const std::string &key, const std::string &value,
 }
 
 // 查找键值对
-SkipListIterator SkipList::get(const std::string &key, uint64_t tranc_id) {
+SkipListIterator SkipList::get(const std::string &key,
+                               std::shared_ptr<SnapShot> read_view) {
   // spdlog::trace("SkipList--get({}) called", key);
   // ? 你可以参照上面的注释完成日志输出以便于调试
   // ? 日志为输出到你执行二进制所在目录下的log文件夹
@@ -171,16 +172,20 @@ SkipListIterator SkipList::get(const std::string &key, uint64_t tranc_id) {
   // TODO: Lab1.1 任务：实现查找键值对,
   // TODO: 并且你后续需要额外实现SkipListIterator中的TODO部分(Lab1.2)
   std::vector<std::shared_ptr<SkipListNode>> prev(max_level);
-  auto result = findGreaterOrEqual(key, tranc_id, prev);
+  auto result = findGreaterOrEqual(key, prev);
   while (result) {
     if (result->key_ == key) {
-      if (result->tranc_id_ <= tranc_id || tranc_id == 0) {
+      if (!read_view) { // 未开启事务功能，直接返回最新的数据
         return SkipListIterator{result};
+      }
+      if (read_view->recordIsLegal(result->tranc_id_)) {
+        return SkipListIterator{result};
+      } else {
+        result = result->forward_[0];
       }
     } else {
       return SkipListIterator{};
     }
-    result = result->forward_[0];
   }
   return SkipListIterator{};
 }
@@ -191,7 +196,7 @@ SkipListIterator SkipList::get(const std::string &key, uint64_t tranc_id) {
 void SkipList::remove(const std::string &key) {
   // TODO: Lab1.1 任务：实现删除键值对
   std::vector<std::shared_ptr<SkipListNode>> prev(max_level);
-  auto result = findGreaterOrEqual(key, 0, prev);
+  auto result = findGreaterOrEqual(key, prev);
 
   if (result && result->key_ == key) { // 节点存在
     int del_height = result->forward_.size();

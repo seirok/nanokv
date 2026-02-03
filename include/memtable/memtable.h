@@ -2,6 +2,7 @@
 
 #include "../iterator/iterator.h"
 #include "../skiplist/skiplist.h"
+#include "basic.h"
 #include <cstddef>
 #include <functional>
 #include <iostream>
@@ -9,11 +10,11 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <utility>
-
 namespace tiny_lsm {
 
 class BlockCache;
@@ -29,11 +30,14 @@ private:
   void put_(const std::string &key, const std::string &value,
             uint64_t tranc_id);
 
-  SkipListIterator get_(const std::string &key, uint64_t tranc_id);
+  SkipListIterator get_(const std::string &key,
+                        std::shared_ptr<SnapShot> read_view);
 
-  SkipListIterator cur_get_(const std::string &key, uint64_t tranc_id);
+  SkipListIterator cur_get_(const std::string &key,
+                            std::shared_ptr<SnapShot> read_view);
 
-  SkipListIterator frozen_get_(const std::string &key, uint64_t tranc_id);
+  SkipListIterator frozen_get_(const std::string &key,
+                               std::shared_ptr<SnapShot> read_view);
 
   void remove_(const std::string &key, uint64_t tranc_id);
   void frozen_cur_table_(); // _ 表示不需要锁的版本
@@ -46,10 +50,12 @@ public:
   void put_batch(const std::vector<std::pair<std::string, std::string>> &kvs,
                  uint64_t tranc_id);
 
-  SkipListIterator get(const std::string &key, uint64_t tranc_id);
+  SkipListIterator get(const std::string &key,
+                       std::shared_ptr<SnapShot> read_view);
   std::vector<
       std::pair<std::string, std::optional<std::pair<std::string, uint64_t>>>>
-  get_batch(const std::vector<std::string> &keys, uint64_t tranc_id);
+  get_batch(const std::vector<std::string> &keys,
+            std::shared_ptr<SnapShot> read_view);
   void remove(const std::string &key, uint64_t tranc_id);
   void remove_batch(const std::vector<std::string> &keys, uint64_t tranc_id);
 

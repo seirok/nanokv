@@ -1,9 +1,11 @@
 #pragma once
+#include "../basic.h"
 #include "../block/block_iterator.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sys/types.h>
 #include <utility>
 #include <vector>
@@ -38,10 +40,10 @@ private:
 
 public:
   // 创建迭代器, 并移动到第一个key
-  SstIterator(std::shared_ptr<SST> sst, uint64_t tranc_id);
+  SstIterator(std::shared_ptr<SST> sst);
   // 创建迭代器, 并移动到第指定key
   SstIterator(std::shared_ptr<SST> sst, const std::string &key,
-              uint64_t tranc_id);
+              std::shared_ptr<SnapShot> read_view);
 
   // 创建迭代器, 并移动到第指定前缀的首端或者尾端
   static std::optional<std::pair<SstIterator, SstIterator>>
@@ -49,7 +51,8 @@ public:
                            std::function<bool(const std::string &)> predicate);
 
   void seek_first();
-  void seek(const std::string &key);
+  void seek(const std::string &key,
+            std::shared_ptr<SnapShot> read_view);
   std::string key();
   std::string value();
   uint64_t tranc_id();

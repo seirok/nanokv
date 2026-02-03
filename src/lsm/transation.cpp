@@ -1,16 +1,20 @@
 #include "../../include/lsm/engine.h"
 #include "../../include/lsm/transaction.h"
 #include "../../include/utils/files.h"
+#include "basic.h"
 #include "spdlog/spdlog.h"
 #include <algorithm>
+#include <bits/stdint-uintn.h>
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <sys/types.h>
 #include <thread>
 #include <vector>
 
@@ -34,22 +38,27 @@ inline std::string isolation_level_to_string(const IsolationLevel &level) {
 // *********************** TranContext ***********************
 TranContext::TranContext(uint64_t tranc_id, std::shared_ptr<LSMEngine> engine,
                          std::shared_ptr<TranManager> tranManager,
-                         const enum IsolationLevel &isolation_level) {
+                         const enum IsolationLevel &isolation_level)
+    : tranc_id_(tranc_id), engine_(engine), tranManager_(tranManager),
+      isolation_level_(isolation_level) {
   // TODO: Lab 5.2 构造函数初始化
+  if (isolation_level ==
+      IsolationLevel::REPEATABLE_READ) { // 事务开始时生成视图
+    updateSnapshot();
+  }
 }
 
 void TranContext::put(const std::string &key, const std::string &value) {
   // TODO: Lab 5.2 put 实现
-  if (isolation_level_ == IsolationLevel::READ_UNCOMMITTED) {
+  if (isolation_level_ == IsolationLevel::READ_UNCOMMITTED ||
+      isolation_level_ == IsolationLevel::READ_COMMITTED) {
     engine_->put(key, value, tranc_id_);
-  } else if (isolation_level_ == IsolationLevel::READ_COMMITTED) {
-    temp_map_[key] = value;
   } else if (isolation_level_ == IsolationLevel::REPEATABLE_READ) {
     temp_map_[key] = value;
   } else if (isolation_level_ == IsolationLevel::SERIALIZABLE) {
     temp_map_[key] = value;
   } else {
-    throw std::runtime_error("TranContext::put--ILLEGAL ISOLATION LEVEL");
+    throw std::runtime_error("TranContext::put: ILLEGAL ISOLATION LEVEL");
   }
 }
 
@@ -59,47 +68,31 @@ void TranContext::remove(const std::string &key) {
 
 std::optional<std::string> TranContext::get(const std::string &key) {
   // TODO: Lab 5.2 get 实现
-  if (isolation_level_ == IsolationLevel::READ_UNCOMMITTED) {
-    engine_->get(key, tranc_id_);
+  std::optional<std::pair<std::string, uint64_t>> res;
+  if (isolation_level_ ==
+      IsolationLevel::READ_UNCOMMITTED) { // 该级别下查询无需视图
+    res = engine_->get(key, nullptr);
   } else if (isolation_level_ == IsolationLevel::READ_COMMITTED) {
-    // 先在自身事务上下文中查询
-    if (temp_map_.find(key) != temp_map_.end()) {
-      return temp_map_[key];
-    }
-    auto query_res = engine_->get(key, tranc_id_);
-    if (query_res.has_value()) {
-      return query_res.value().first;
-    }
-    return std::nullopt;
-
+    updateSnapshot();
+    res = engine_->get(key, std::make_shared<SnapShot>(read_view_));
   } else if (isolation_level_ == IsolationLevel::REPEATABLE_READ) {
-    if (read_map_.find(key) != read_map_.end()) {
-      auto read_res = read_map_[key];
-      if (read_res.has_value()) {
-        return read_res.value().first;
-      } else {
-        return std::nullopt;
-      }
-    } else {
-      auto query_res = engine_->get(key, tranc_id_);
-      if (query_res.has_value()) {
-        read_map_[key] = query_res.value();
-        return query_res.value().first;
-      }
-      return std::nullopt;
-    }
+    res = engine_->get(key, std::make_shared<SnapShot>(read_view_));
   } else if (isolation_level_ == IsolationLevel::SERIALIZABLE) {
   } else {
     throw std::runtime_error("TranContext::get--ILLEGAL ISOLATION LEVEL");
   }
-  return {};
+  if (res.has_value()) {
+    return res.value().first;
+  } else {
+    return std::nullopt;
+  }
 }
 
 bool TranContext::commit(bool test_fail) {
   // TODO: Lab 5.2 commit 实现
-  for (auto pair : temp_map_) {
-    engine_->put(pair.first, pair.second, tranc_id_);
-  }
+
+  tranManager_->erase_active_tran_id(tranc_id_);
+
   return true;
 }
 
@@ -110,6 +103,16 @@ bool TranContext::abort() {
 
 enum IsolationLevel TranContext::get_isolation_level() {
   return isolation_level_;
+}
+
+void TranContext::updateSnapshot() {
+  read_view_.clear(); // 清空原有视图
+
+  for (const auto &item : tranManager_->activeTrans_) {
+    read_view_.active_trans_ids.insert(item.first);
+    read_view_.cur_tranc_id_ = tranc_id_;
+    read_view_.nextToallocTranc_id_ = tranManager_->getNextTransactionId(false);
+  }
 }
 
 // *********************** TranManager ***********************
@@ -178,8 +181,18 @@ void TranManager::update_max_flushed_tranc_id(uint64_t tranc_id) {
   // TODO: Lab 5.2 更新持久化的事务状态信息
 }
 
-uint64_t TranManager::getNextTransactionId() {
-  return nextTransactionId_.fetch_add(1, std::memory_order_relaxed);
+void TranManager::update_active_trans(
+    uint64_t tranc_id, std::shared_ptr<TranContext> tranc_context) {
+  activeTrans_[tranc_id] = tranc_context;
+}
+
+void TranManager::erase_active_tran_id(uint64_t committed_tranc_id) {
+  activeTrans_.erase(committed_tranc_id);
+}
+uint64_t TranManager::getNextTransactionId(bool currency) {
+  if (currency)
+    return nextTransactionId_.fetch_add(1, std::memory_order_relaxed);
+  return nextTransactionId_;
 }
 
 uint64_t TranManager::get_max_flushed_tranc_id() {
@@ -190,10 +203,28 @@ uint64_t TranManager::get_max_finished_tranc_id_() {
   return max_finished_tranc_id_.load();
 }
 
+std::shared_ptr<TranContext> TranManager::get_trancContext(uint64_t tranc_id) {
+  auto it = activeTrans_.find(tranc_id);
+  if (it == activeTrans_.end()) {
+    throw std::runtime_error("TranManager::get_trancContext: invalid tranc id");
+  }
+  return it->second;
+}
+
 std::shared_ptr<TranContext>
 TranManager::new_tranc(const IsolationLevel &isolation_level) {
   // TODO: Lab 5.2 事务上下文分配
-  return nullptr;
+  auto new_tranc_id = getNextTransactionId(true);
+
+  if (activeTrans_.find(new_tranc_id) != activeTrans_.end()) {
+    throw std::runtime_error(
+        "TranManager::new_tranc: Transaction already exists");
+  }
+  activeTrans_[new_tranc_id] = nullptr;
+  activeTrans_[new_tranc_id] = std::make_shared<TranContext>(
+      new_tranc_id, engine_, shared_from_this(), isolation_level);
+
+  return activeTrans_[new_tranc_id];
 }
 std::string TranManager::get_tranc_id_file_path() {
   if (data_dir_.empty()) {

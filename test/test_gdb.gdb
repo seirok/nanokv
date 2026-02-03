@@ -11,11 +11,12 @@ set logging on
 
 delete 
 
-b engine.cpp:176
+b skipList.cpp:175
 commands
 end
 
-run --gtest_filter=LSMTest.Persistence
+# run --gtest_filter=LSMTest.Persistence
+run  --gtest_filter=TrancTest.REPEATABLE_READ_CHECK
 info b
 
 
