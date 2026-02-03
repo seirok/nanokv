@@ -12,3 +12,6 @@ Num     Type           Disp Enb Address            What
 175	  auto result = findGreaterOrEqual(key, prev);
 176	  while (result) {
 $1 = std::shared_ptr<tiny_lsm::SkipListNode> (empty) = {get() = 0x0}
+Undefined command: "Q".  Try "help".
+Undefined command: "Q".  Try "help".
+Please answer y or n.

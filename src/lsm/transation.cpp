@@ -76,12 +76,22 @@ std::optional<std::string> TranContext::get(const std::string &key) {
     updateSnapshot();
     res = engine_->get(key, std::make_shared<SnapShot>(read_view_));
   } else if (isolation_level_ == IsolationLevel::REPEATABLE_READ) {
-    res = engine_->get(key, std::make_shared<SnapShot>(read_view_));
+    auto it = temp_map_.find(key);
+    if (it != temp_map_.end()) {
+      res = std::optional<std::pair<std::string, uint64_t>>{
+          {it->second, tranc_id_}};
+    } else {
+      res = engine_->get(key, std::make_shared<SnapShot>(read_view_));
+    }
+
   } else if (isolation_level_ == IsolationLevel::SERIALIZABLE) {
   } else {
     throw std::runtime_error("TranContext::get--ILLEGAL ISOLATION LEVEL");
   }
   if (res.has_value()) {
+    if (isolation_level_ == IsolationLevel::REPEATABLE_READ) {
+      read_history[res.value().first] = res.value().second;
+    }
     return res.value().first;
   } else {
     return std::nullopt;
@@ -90,14 +100,31 @@ std::optional<std::string> TranContext::get(const std::string &key) {
 
 bool TranContext::commit(bool test_fail) {
   // TODO: Lab 5.2 commit 实现
-
+  // TODO: 这里锁的粒度比较大，后续可以考虑减小
+  std::lock_guard<std::mutex> lock(tranManager_->get_commit_mutex());
+  if (isolation_level_ == IsolationLevel::REPEATABLE_READ) {
+    for (const auto &write_item : temp_map_) {
+      auto res = engine_->get(write_item.first,
+                              std::make_shared<SnapShot>(read_view_));
+      if (res.has_value() &&
+          res.value().second == read_history[res.value().first]) {
+        continue;
+      } else {
+        abort(); // 事务回滚
+        return false;
+      }
+    }
+    for (const auto &write_item : temp_map_) {
+      engine_->put(write_item.first, write_item.second, tranc_id_);
+    }
+  }
   tranManager_->erase_active_tran_id(tranc_id_);
-
   return true;
 }
 
 bool TranContext::abort() {
   // TODO: Lab 5.2 abort 实现
+  tranManager_->erase_active_tran_id(tranc_id_);
   return true;
 }
 
@@ -210,6 +237,8 @@ std::shared_ptr<TranContext> TranManager::get_trancContext(uint64_t tranc_id) {
   }
   return it->second;
 }
+
+std::mutex &TranManager::get_commit_mutex() { return commit_mutex; }
 
 std::shared_ptr<TranContext>
 TranManager::new_tranc(const IsolationLevel &isolation_level) {

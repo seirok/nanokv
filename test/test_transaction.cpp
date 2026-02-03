@@ -30,6 +30,24 @@ protected:
   std::string test_dir;
 };
 
+TEST_F(TrancTest, READ_UNCOMMITTED_CHECK) {
+  LSM lsm(test_dir);
+  auto tranc1 = lsm.begin_tran(IsolationLevel::READ_UNCOMMITTED);
+  auto tranc2 = lsm.begin_tran(IsolationLevel::READ_COMMITTED);
+  tranc1->put("key", "value1");
+  EXPECT_TRUE(tranc1->get("key").has_value());
+  EXPECT_EQ(tranc1->get("key").value(), "value1");
+
+  tranc2->put("key", "value2");
+  EXPECT_TRUE(tranc1->get("key").has_value());
+  EXPECT_EQ(tranc1->get("key").value(), "value2");
+
+  tranc2->commit();
+  EXPECT_TRUE(tranc1->get("key").has_value());
+  EXPECT_EQ(tranc1->get("key").value(), "value2");
+  tranc1->commit();
+};
+
 TEST_F(TrancTest, READ_COMMITTED_CHECK) {
   LSM lsm(test_dir);
   auto tranc1 = lsm.begin_tran(IsolationLevel::READ_COMMITTED);
@@ -64,6 +82,21 @@ TEST_F(TrancTest, REPEATABLE_READ_CHECK) {
   EXPECT_TRUE(tranc1->get("key").has_value());
   EXPECT_EQ(tranc1->get("key").value(), "value1");
   tranc1->commit();
+}
+
+TEST_F(TrancTest, REPEATABLE_READ_ROLLBACK_CHECK) {
+  LSM lsm(test_dir);
+  auto tranc1 = lsm.begin_tran(IsolationLevel::REPEATABLE_READ);
+  auto tranc2 = lsm.begin_tran(IsolationLevel::READ_COMMITTED);
+  tranc1->put("key", "value1");
+  EXPECT_TRUE(tranc1->get("key").has_value());
+  EXPECT_EQ(tranc1->get("key").value(), "value1");
+
+  tranc2->put("key", "value2");
+  tranc2->commit();
+
+  bool success = tranc1->commit();
+  EXPECT_FALSE(success);
 }
 
 int main(int argc, char **argv) {

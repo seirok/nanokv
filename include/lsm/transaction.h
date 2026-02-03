@@ -55,6 +55,8 @@ public:
   bool isAborted = false;
   enum IsolationLevel isolation_level_;
   SnapShot read_view_;
+  std::unordered_map<std::string, uint64_t>
+      read_history; // 用于提交时的冲突检测
 
 private:
   std::unordered_map<std::string,
@@ -79,6 +81,7 @@ public:
   uint64_t get_max_flushed_tranc_id();
   uint64_t get_max_finished_tranc_id_();
   std::shared_ptr<TranContext> get_trancContext(uint64_t);
+  std::mutex &get_commit_mutex();
 
   void update_max_finished_tranc_id(uint64_t tranc_id);
   void update_max_flushed_tranc_id(uint64_t tranc_id);
@@ -106,6 +109,7 @@ private:
   std::map<uint64_t, std::shared_ptr<TranContext>> activeTrans_;
   std::set<uint64_t> flushedTrancIds_;
   FileObj tranc_id_file_;
+  std::mutex commit_mutex;
 };
 
 } // namespace tiny_lsm
