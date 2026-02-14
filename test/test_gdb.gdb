@@ -11,12 +11,8 @@ set logging on
 
 delete 
 
-b skipList.cpp:175
-commands
-end
-
 # run --gtest_filter=LSMTest.Persistence
-run  --gtest_filter=TrancTest.REPEATABLE_READ_CHECK
+run  --gtest_filter=TrancTest.LARGE_SCALE_READ_COMMITTED_CHECK
 info b
 
 

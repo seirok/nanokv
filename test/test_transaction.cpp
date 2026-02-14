@@ -65,6 +65,28 @@ TEST_F(TrancTest, READ_COMMITTED_CHECK) {
   EXPECT_EQ(tranc1->get("key").value(), "value2");
   tranc1->commit();
 };
+TEST_F(TrancTest, LARGE_SCALE_READ_COMMITTED_CHECK) {
+  LSM lsm(test_dir);
+  auto tranc1 = lsm.begin_tran(IsolationLevel::READ_COMMITTED);
+  auto tranc2 = lsm.begin_tran(IsolationLevel::READ_COMMITTED);
+  for (int i = 0; i < 5000; i++) {
+    std::string key = "key" + std::to_string(i);
+    std::string value = "value" + std::to_string(i);
+    tranc1->put(key, value);
+  }
+  for (int i = 0; i < 5000; i++) {
+    std::string key = "key" + std::to_string(i);
+    std::string value = "value" + std::to_string(i + 2);
+    tranc2->put(key, value);
+  }
+  tranc2->commit();
+  for (int i = 0; i < 5000; i++) {
+    std::string key = "key" + std::to_string(i);
+    std::string value = "value" + std::to_string(i + 2);
+    EXPECT_TRUE(tranc1->get(key).has_value());
+    EXPECT_EQ(tranc1->get(key).value(), value);
+  }
+};
 
 TEST_F(TrancTest, REPEATABLE_READ_CHECK) {
   LSM lsm(test_dir);
@@ -83,6 +105,36 @@ TEST_F(TrancTest, REPEATABLE_READ_CHECK) {
   EXPECT_EQ(tranc1->get("key").value(), "value1");
   tranc1->commit();
 }
+
+TEST_F(TrancTest, LARGE_SCALE_REPEATABLE_READ_CHECK) {
+  LSM lsm(test_dir);
+  auto tranc1 = lsm.begin_tran(IsolationLevel::REPEATABLE_READ);
+  auto tranc2 = lsm.begin_tran(IsolationLevel::READ_COMMITTED);
+  for (int i = 0; i < 5000; i++) {
+    std::string key = "key" + std::to_string(i);
+    std::string value = "value" + std::to_string(i);
+    tranc1->put(key, value);
+  }
+  for (int i = 0; i < 5000; i++) {
+    std::string key = "key" + std::to_string(i);
+    std::string value = "value" + std::to_string(i);
+    EXPECT_EQ(tranc1->get(key).value(), value);
+  }
+  for (int i = 0; i < 5000; i++) {
+    std::string key = "key" + std::to_string(i);
+    std::string value = "value" + std::to_string(i + 2);
+    tranc2->put(key, value);
+  }
+  tranc2->commit();
+  for (int i = 0; i < 5000; i++) {
+    std::string key = "key" + std::to_string(i);
+    std::string value = "value" + std::to_string(i);
+    EXPECT_TRUE(tranc1->get(key).has_value());
+    EXPECT_EQ(tranc1->get(key).value(), value);
+  }
+  bool success = tranc1->commit();
+  EXPECT_FALSE(success);
+};
 
 TEST_F(TrancTest, REPEATABLE_READ_ROLLBACK_CHECK) {
   LSM lsm(test_dir);

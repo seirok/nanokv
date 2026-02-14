@@ -1,17 +1,25 @@
-Breakpoint 3 at 0x11a03b: file src/skiplist/skipList.cpp, line 175.
 [Thread debugging using libthread_db enabled]
 Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
 
-Breakpoint 3, tiny_lsm::SkipList::get (this=0x55555580ed60, key="key", read_view=std::shared_ptr<tiny_lsm::SnapShot> (use count 4, weak count 0) = {...}) at src/skiplist/skipList.cpp:175
-175	  auto result = findGreaterOrEqual(key, prev);
-Num     Type           Disp Enb Address            What
-3       breakpoint     keep y   0x000055555566e03b in tiny_lsm::SkipList::get(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::shared_ptr<tiny_lsm::SnapShot>) 
-                                                   at src/skiplist/skipList.cpp:175
-	breakpoint already hit 1 time
-#0  tiny_lsm::SkipList::get (this=0x55555580ed60, key="key", read_view=std::shared_ptr<tiny_lsm::SnapShot> (use count 4, weak count 0) = {...}) at src/skiplist/skipList.cpp:175
-175	  auto result = findGreaterOrEqual(key, prev);
-176	  while (result) {
-$1 = std::shared_ptr<tiny_lsm::SkipListNode> (empty) = {get() = 0x0}
-Undefined command: "Q".  Try "help".
-Undefined command: "Q".  Try "help".
-Please answer y or n.
+Program received signal SIGSEGV, Segmentation fault.
+0x000055555565cbc1 in std::_Rb_tree<unsigned long, unsigned long, std::_Identity<unsigned long>, std::less<unsigned long>, std::allocator<unsigned long> >::begin (this=0x10) at /usr/include/c++/9/bits/stl_tree.h:1016
+1016	      { return const_iterator(this->_M_impl._M_header._M_left); }
+No breakpoints or watchpoints.
+#0  0x000055555565cbc1 in std::_Rb_tree<unsigned long, unsigned long, std::_Identity<unsigned long>, std::less<unsigned long>, std::allocator<unsigned long> >::begin (this=0x10)
+    at /usr/include/c++/9/bits/stl_tree.h:1016
+#1  0x000055555565be9e in std::set<unsigned long, std::less<unsigned long>, std::allocator<unsigned long> >::begin (this=0x10) at /usr/include/c++/9/bits/stl_set.h:345
+#2  0x00005555556876ab in tiny_lsm::Block::<lambda(uint64_t)>::operator()(uint64_t) const (__closure=0x7fffffffccf8, tranc_id=1) at src/block/block.cpp:208
+#3  0x00005555556878bf in tiny_lsm::Block::adjust_idx_by_tranc_id (this=0x5555558b0740, idx=0, read_view=std::shared_ptr<tiny_lsm::SnapShot> (empty) = {...}) at src/block/block.cpp:225
+#4  0x0000555555687db5 in tiny_lsm::Block::get_idx_binary (this=0x5555558b0740, key="key2142", read_view=std::shared_ptr<tiny_lsm::SnapShot> (empty) = {...}) at src/block/block.cpp:287
+#5  0x000055555568eb6c in tiny_lsm::BlockIterator::BlockIterator (this=0x7fffffffcf60, b=std::shared_ptr<tiny_lsm::Block> (use count 4, weak count 1) = {...}, key="key2142", 
+    read_view=std::shared_ptr<tiny_lsm::SnapShot> (empty) = {...}) at src/block/block_iterator.cpp:40
+#6  0x000055555568879f in tiny_lsm::Block::begin (this=0x5555558b0740, tranc_id=0) at src/block/block.cpp:398
+#7  0x000055555567a7c0 in tiny_lsm::SstIterator::seek_first (this=0x7fffffffd250) at src/sst/sst_iterator.cpp:136
+#8  0x000055555567a549 in tiny_lsm::SstIterator::SstIterator (this=0x7fffffffd250, sst=std::shared_ptr<tiny_lsm::SST> (use count 4, weak count 1) = {...}) at src/sst/sst_iterator.cpp:115
+#9  0x000055555567ea26 in tiny_lsm::SST::begin (this=0x5555558794a0, tranc_id=0) at src/sst/sst.cpp:186
+#10 0x000055555563807f in tiny_lsm::LSMEngine::full_l0_l1_compact (this=0x555555812bd0, l0_ids=std::vector of length 4, capacity 4 = {...}, l1_ids=std::vector of length 0, capacity 0) at src/lsm/engine.cpp:524
+#11 0x00005555556375bf in tiny_lsm::LSMEngine::full_compact (this=0x555555812bd0, src_level=0) at src/lsm/engine.cpp:475
+#12 0x0000555555636399 in tiny_lsm::LSMEngine::flush (this=0x555555812bd0) at src/lsm/engine.cpp:331
+#13 0x00005555556399e2 in tiny_lsm::LSM::flush_all (this=0x7fffffffd6f0) at src/lsm/engine.cpp:774
+Quit
+Undefined command: "y".  Try "help".

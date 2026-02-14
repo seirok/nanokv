@@ -220,7 +220,7 @@ int Block::adjust_idx_by_tranc_id(size_t idx,
     }
     return false;
   };
-  if (!read_view) { // 视图开启
+  if (read_view) { // 视图开启
     auto cur_tranc_id = get_tranc_id_at(offsets[idx]);
     if (recordIsLegal(cur_tranc_id)) { // 当前记录可见，向前查找更接近的目标
       size_t prev_idx = idx - 1;
