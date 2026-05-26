@@ -1,18 +1,36 @@
-.vscode
-.xmake
-build
-sdk/tonilsm/dist
-sdk/tonilsm/build
-sdk/tonilsm/tonilsm/core/lib
-sdk/tonilsm/tonilsm.egg-info
-*__pycache__*
-.idea/editor.xml
-.idea/modules.xml
-.idea/toni-lsm.iml
-.idea/vcs.xml
-.idea/.gitignore
-book
-sdk/tinylsm
-.cache
-.gitignore
+# === Build ===
+build/
+.xmake/
 compile_commands.json
+
+# === IDE / Editor ===
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# === Runtime artifacts ===
+*.log
+debug_*.txt
+commit_message.txt
+sst_output.txt
+sst_output/
+sst_html/
+
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Python SDK ===
+sdk/tonilsm/build/
+sdk/tonilsm/dist/
+sdk/tonilsm/*.egg-info/
+sdk/tonilsm/tonilsm/core/lib/
+sdk/tinylsm/
+__pycache__/
+*.pyc
+
+# === Misc ===
+.cache/
+book/
