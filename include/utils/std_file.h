@@ -36,6 +36,9 @@ public:
   // 写入数据
   bool write(size_t offset, const void *data, size_t size);
 
+  // 追加写入（文件末尾）
+  bool append(const void *data, size_t size);
+
   // 读取数据
   std::vector<uint8_t> read(size_t offset, size_t length);
 

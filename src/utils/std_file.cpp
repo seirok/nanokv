@@ -54,6 +54,12 @@ bool StdFile::write(size_t offset, const void *data, size_t size) {
   return true;
 }
 
+bool StdFile::append(const void *data, size_t size) {
+  file_.seekp(0, std::ios::end);
+  file_.write(static_cast<const char *>(data), size);
+  return file_.good();
+}
+
 bool StdFile::sync() {
   if (!file_.is_open()) {
     return false;

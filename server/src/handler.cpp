@@ -180,7 +180,7 @@ std::string hkeys_handler(std::vector<std::string> &args,
 // ***************************** 链表操作 ****************************
 std::string lpush_handler(std::vector<std::string> &args,
                           RedisWrapper &engine) {
-  if (args.size() != 3)
+  if (args.size() < 3)
     return "-ERR wrong number of arguments for 'LPUSH' command\r\n";
 
   return engine.lpush(args);
@@ -188,7 +188,7 @@ std::string lpush_handler(std::vector<std::string> &args,
 
 std::string rpush_handler(std::vector<std::string> &args,
                           RedisWrapper &engine) {
-  if (args.size() != 3)
+  if (args.size() < 3)
     return "-ERR wrong number of arguments for 'RPUSH' command\r\n";
 
   return engine.rpush(args);
@@ -209,7 +209,7 @@ std::string rpop_handler(std::vector<std::string> &args, RedisWrapper &engine) {
 }
 
 std::string llen_handler(std::vector<std::string> &args, RedisWrapper &engine) {
-  if (args.size() != 3)
+  if (args.size() != 2)
     return "-ERR wrong number of arguments for 'LLEN' command\r\n";
 
   return engine.llen(args);

@@ -118,11 +118,7 @@ bool FileObj::write(size_t offset, std::vector<uint8_t> &buf) {
 
 // 追加到文件
 bool FileObj::append(std::vector<uint8_t> &buf) {
-  // 获取文件大小
-  size_t file_size = m_file->size();
-
-  // 写入数据
-  if (!m_file->write(file_size, buf.data(), buf.size())) {
+  if (!m_file->append(buf.data(), buf.size())) {
     return false;
   }
 

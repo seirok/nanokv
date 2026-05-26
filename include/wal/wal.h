@@ -33,6 +33,7 @@ public:
 
 private:
   void cleaner();
+  void flush_unlocked();
 
 protected:
   std::string active_log_path_;
@@ -44,5 +45,6 @@ protected:
   std::thread cleaner_thread_;
   uint64_t max_finished_tranc_id_;
   uint64_t clean_interval_;
+  std::atomic<bool> running_{false};
 };
 } // namespace tiny_lsm

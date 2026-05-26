@@ -1,5 +1,7 @@
 #pragma once
+#include "../consts.h"
 #include "../lsm/engine.h"
+#include "../lsm/transaction.h"
 #include <memory>
 
 namespace tiny_lsm {
@@ -9,11 +11,18 @@ get_fileds_from_hash_value(const std::optional<std::string> &field_list_opt);
 std::string get_hash_value_from_fields(const std::vector<std::string> &fields);
 
 inline std::string get_hash_filed_key(const std::string &key,
-                                      const std::string &field);
+                                      const std::string &field) {
+    return REDIS_FIELD_PREFIX + key + REDIS_FIELD_SEPARATOR + field;
+}
 
-inline bool is_value_hash(const std::string &key);
+inline bool is_value_hash(const std::string &key) {
+    (void)key;
+    return true;
+}
 
-inline std::string get_explire_key(const std::string &key);
+inline std::string get_explire_key(const std::string &key) {
+    return REDIS_EXPIRE_HEADER + key;
+}
 
 class RedisWrapper {
 private:
@@ -62,6 +71,9 @@ public:
   std::string smembers(std::vector<std::string> &args);
 
 private:
+  bool is_key_expired(const std::string &key);
+  std::shared_ptr<TranContext> default_tran_;
+
   // ************************* Redis Command Handler *************************
   // 基础操作
   std::string redis_incr(const std::string &key);
