@@ -168,7 +168,7 @@ TEST_F(RedisCommandsTest, HGetWithTTL) {
 
   // HGET after TTL expired
   std::vector<std::string> hget_args = {"HGET", key, field};
-  // EXPECT_EQ(lsm.hget(hget_args), "$-1\r\n");
+  EXPECT_EQ(lsm.hget(hget_args), "$-1\r\n");
 }
 
 TEST_F(RedisCommandsTest, HExpire) {

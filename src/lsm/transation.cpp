@@ -52,7 +52,9 @@ void TranContext::put(const std::string &key, const std::string &value) {
   // TODO: Lab 5.2 put 实现
   if (isolation_level_ == IsolationLevel::READ_UNCOMMITTED ||
       isolation_level_ == IsolationLevel::READ_COMMITTED) {
-    engine_->put(key, value, tranc_id_);
+    auto record = Record::putRecord(tranc_id_, key, value);
+    tranManager_->write_to_wal({record});        // 先写 WAL
+    engine_->put(key, value, tranc_id_);         // 再写入引擎
   } else if (isolation_level_ == IsolationLevel::REPEATABLE_READ) {
     temp_map_[key] = value;
   } else if (isolation_level_ == IsolationLevel::SERIALIZABLE) {
@@ -63,7 +65,14 @@ void TranContext::put(const std::string &key, const std::string &value) {
 }
 
 void TranContext::remove(const std::string &key) {
-  // TODO: Lab 5.2 remove 实现
+  auto record = Record::deleteRecord(tranc_id_, key);
+  if (isolation_level_ == IsolationLevel::READ_UNCOMMITTED ||
+      isolation_level_ == IsolationLevel::READ_COMMITTED) {
+    tranManager_->write_to_wal({record});   // 先写 WAL
+    engine_->remove(key, tranc_id_);        // 再写入引擎
+  } else if (isolation_level_ == IsolationLevel::REPEATABLE_READ) {
+    temp_map_[key] = "";  // tombstone
+  }
 }
 
 std::optional<std::string> TranContext::get(const std::string &key) {
@@ -114,6 +123,20 @@ bool TranContext::commit(bool test_fail) {
         return false;
       }
     }
+    // 先写 WAL（包含所有操作 + COMMIT 记录），再写入引擎
+    std::vector<Record> wal_records;
+    for (const auto &write_item : temp_map_) {
+      if (write_item.second.empty()) {
+        wal_records.push_back(
+            Record::deleteRecord(tranc_id_, write_item.first));
+      } else {
+        wal_records.push_back(
+            Record::putRecord(tranc_id_, write_item.first, write_item.second));
+      }
+    }
+    wal_records.push_back(Record::commitRecord(tranc_id_));
+    tranManager_->write_to_wal(wal_records);  // force_flush = true
+
     for (const auto &write_item : temp_map_) {
       engine_->put(write_item.first, write_item.second, tranc_id_);
     }
@@ -124,6 +147,7 @@ bool TranContext::commit(bool test_fail) {
 
 bool TranContext::abort() {
   // TODO: Lab 5.2 abort 实现
+  tranManager_->write_to_wal({Record::rollbackRecord(tranc_id_)});
   tranManager_->erase_active_tran_id(tranc_id_);
   return true;
 }
@@ -156,7 +180,14 @@ TranManager::TranManager(std::string data_dir) : data_dir_(data_dir) {
 }
 
 void TranManager::init_new_wal() {
-  // TODO: Lab 5.x 初始化 wal
+  std::string wal_dir = data_dir_ + "/wal";
+  wal = std::make_shared<WAL>(
+      wal_dir,
+      4096,                           // buffer_size = 4KB
+      max_finished_tranc_id_.load(),  // max_finished_tranc_id
+      10,                             // clean_interval = 10s
+      64 * 1024 * 1024               // file_size_limit = 64MB
+  );
 }
 
 void TranManager::set_engine(std::shared_ptr<LSMEngine> engine) {
@@ -201,11 +232,21 @@ void TranManager::read_tranc_id_file() {
 }
 
 void TranManager::update_max_finished_tranc_id(uint64_t tranc_id) {
-  // TODO: Lab 5.2 更新持久化的事务状态信息
+  uint64_t current = max_finished_tranc_id_.load();
+  while (tranc_id > current) {
+    if (max_finished_tranc_id_.compare_exchange_weak(current, tranc_id)) {
+      break;
+    }
+  }
 }
 
 void TranManager::update_max_flushed_tranc_id(uint64_t tranc_id) {
-  // TODO: Lab 5.2 更新持久化的事务状态信息
+  uint64_t current = max_flushed_tranc_id_.load();
+  while (tranc_id > current) {
+    if (max_flushed_tranc_id_.compare_exchange_weak(current, tranc_id)) {
+      break;
+    }
+  }
 }
 
 void TranManager::update_active_trans(
@@ -215,6 +256,7 @@ void TranManager::update_active_trans(
 
 void TranManager::erase_active_tran_id(uint64_t committed_tranc_id) {
   activeTrans_.erase(committed_tranc_id);
+  update_max_finished_tranc_id(committed_tranc_id);
 }
 uint64_t TranManager::getNextTransactionId(bool currency) {
   if (currency)
@@ -253,6 +295,8 @@ TranManager::new_tranc(const IsolationLevel &isolation_level) {
   activeTrans_[new_tranc_id] = std::make_shared<TranContext>(
       new_tranc_id, engine_, shared_from_this(), isolation_level);
 
+  write_to_wal({Record::createRecord(new_tranc_id)});
+
   return activeTrans_[new_tranc_id];
 }
 std::string TranManager::get_tranc_id_file_path() {
@@ -263,13 +307,40 @@ std::string TranManager::get_tranc_id_file_path() {
 }
 
 std::map<uint64_t, std::vector<Record>> TranManager::check_recover() {
-  // TODO: Lab 5.5
-  return {};
+  if (!wal) return {};
+
+  std::string wal_dir = data_dir_ + "/wal";
+  auto recovered = WAL::recover(wal_dir, max_flushed_tranc_id_.load());
+
+  // 重放 recovered records 到 engine
+  for (auto &[tranc_id, records] : recovered) {
+    for (auto &record : records) {
+      if (record.getOperationType() == OperationType::PUT) {
+        engine_->put(record.getKey(), record.getValue(), tranc_id);
+      } else if (record.getOperationType() == OperationType::DELETE) {
+        engine_->remove(record.getKey(), tranc_id);
+      }
+    }
+    update_max_flushed_tranc_id(tranc_id);
+    update_max_finished_tranc_id(tranc_id);
+  }
+
+  return recovered;
 }
 
 bool TranManager::write_to_wal(const std::vector<Record> &records) {
-  // TODO: Lab 5.4
+  if (!wal) return false;
 
+  // commit/rollback 需要立即刷盘
+  bool force = false;
+  for (const auto &r : records) {
+    if (r.getOperationType() == OperationType::COMMIT ||
+        r.getOperationType() == OperationType::ROLLBACK) {
+      force = true;
+      break;
+    }
+  }
+  wal->log(records, force);
   return true;
 }
 

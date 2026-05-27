@@ -657,6 +657,8 @@ LSM::LSM(std::string path)
       tran_manager_(std::make_shared<TranManager>(path)) {
   // TODO: Lab 5.5 控制WAL重放与组件的初始化
   tran_manager_->set_engine(engine);
+  tran_manager_->init_new_wal();
+  tran_manager_->check_recover();
 }
 
 LSM::~LSM() {

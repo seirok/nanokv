@@ -1,6 +1,7 @@
 #include "../include/logger/logger.h"
 #include "../include/wal/record.h"
 #include "../include/wal/wal.h"
+#include <cstdint>
 #include <filesystem>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -14,21 +15,11 @@ public:
           uint64_t max_finished_tranc_id)
       : WAL(log_path, buffer_size, max_finished_tranc_id, 1, 100) {}
 
-  MOCK_METHOD(void, cleaner, ());
-  MOCK_METHOD(void, cleanWALFile, ());
-  MOCK_METHOD(void, reset_file, ());
-
   FileObj *get_log_file() { return &log_file_; }
 
-  std::vector<Record> &get_log_buffer() { return log_buffer_; }
+  std::vector<uint8_t> &get_log_buffer() { return log_buffer_; }
 
   size_t get_file_size_limit() { return file_size_limit_; }
-
-  void set_max_finished_tranc_id(uint64_t max_finished_tranc_id) {
-    max_finished_tranc_id_ = max_finished_tranc_id;
-  }
-
-  uint64_t get_max_finished_tranc_id() { return max_finished_tranc_id_; }
 };
 
 class WALTest : public ::testing::Test {
@@ -54,9 +45,8 @@ protected:
 };
 
 TEST_F(WALTest, LogAndFlush) {
-  MockWAL wal(test_dir, 10, 100);
-
-  auto mock_file = wal.get_log_file();
+  // 用大 buffer_size 避免 auto-flush，方便验证缓冲区行为
+  MockWAL wal(test_dir, 4096, 100);
 
   std::vector<Record> records1;
   std::vector<Record> records2;
@@ -96,23 +86,25 @@ TEST_F(WALTest, LogAndFlush) {
     }
   }
 
-  // ? 下面的测试代码因个人实现不同, 你可自行修改
+  // log 后缓冲区应有数据
+  wal.log(records1, false);
+  EXPECT_GT(wal.get_log_buffer().size(), 0);
 
-  // wal.log(records1, false);
-  // EXPECT_EQ(wal.get_log_buffer().size(), 8);
+  // 再追加一组
+  wal.log(records2, false);
+  EXPECT_GT(wal.get_log_buffer().size(), 0);
 
-  // wal.log(records2, false);
-  // EXPECT_EQ(wal.get_log_buffer().size(), 0);
-
-  // wal.flush();
-  // EXPECT_EQ(wal.get_log_buffer().size(), 0);
+  // flush 后缓冲区清空
+  wal.flush();
+  EXPECT_EQ(wal.get_log_buffer().size(), 0);
 }
 
 TEST_F(WALTest, RecoverTest) {
   std::map<uint64_t, std::vector<Record>> expected;
 
   {
-    MockWAL wal(test_dir, 10, 100);
+    // max_finished_tranc_id=0: 避免 cleaner 在 recover 前删除 WAL
+    MockWAL wal(test_dir, 10, 0);
 
     std::vector<Record> records;
     int record1_len = 50;
@@ -148,12 +140,11 @@ TEST_F(WALTest, RecoverTest) {
     }
   }
 
-  // 恢复
-  auto tranc_records = WAL::recover(test_dir, 100);
+  // 恢复：max_flushed_tranc_id=0 表示所有已提交事务都需要恢复
+  auto tranc_records = WAL::recover(test_dir, 0);
   // 校验 Record
-  uint64_t tranc_id = 0;
-  for (auto &[tranc_id, records] : tranc_records) {
-    EXPECT_EQ(records, expected[tranc_id]);
+  for (auto &[tid, records] : tranc_records) {
+    EXPECT_EQ(records, expected[tid]);
   }
 }
 

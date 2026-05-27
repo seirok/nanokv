@@ -40,7 +40,7 @@ protected:
   FileObj log_file_;
   size_t file_size_limit_;
   std::mutex mutex_;
-  std::vector<Record> log_buffer_;
+  std::vector<uint8_t> log_buffer_;
   size_t buffer_size_;
   std::thread cleaner_thread_;
   uint64_t max_finished_tranc_id_;
